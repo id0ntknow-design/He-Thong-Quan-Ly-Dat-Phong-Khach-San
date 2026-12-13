@@ -1,0 +1,7 @@
+.env
+.vscode/
+database/backups/*.dump
+*.log
+app/**/node_modules
+app/**/dist
+app/**/.env
