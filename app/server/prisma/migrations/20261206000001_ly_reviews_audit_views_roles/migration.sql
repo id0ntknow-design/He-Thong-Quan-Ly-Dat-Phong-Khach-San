@@ -34,7 +34,7 @@ CREATE TABLE audit_logs (
     action      VARCHAR(20)  NOT NULL
         CONSTRAINT chk_audit_action CHECK (action IN ('INSERT', 'UPDATE', 'DELETE')),
     entity_type VARCHAR(50)  NOT NULL,
-    entity_id   BIGINT       NOT NULL,
+    entity_id   VARCHAR(64)  NOT NULL,
     old_data    JSONB,
     new_data    JSONB,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
@@ -44,31 +44,38 @@ CREATE TABLE audit_logs (
 -- 2. BA TRIGGERS
 -- -----------------------------------------------------------------------------
 
--- Trigger 1: chỉ cho đánh giá đơn COMPLETED của chính khách hàng đó (BR13, T05)
-CREATE FUNCTION fn_validate_review()
+-- Trigger 1: chỉ cho đánh giá đơn COMPLETED, đúng chủ đơn, đúng khách sạn (BR13, T05/T15)
+CREATE FUNCTION fn_validate_review_before()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 DECLARE
     v_status   VARCHAR(20);
     v_customer BIGINT;
+    v_hotel    BIGINT;
 BEGIN
-    SELECT status, customer_id INTO v_status, v_customer
+    SELECT status, customer_id, hotel_id INTO v_status, v_customer, v_hotel
       FROM bookings WHERE id = NEW.booking_id;
 
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'BOOKING_NOT_FOUND' USING ERRCODE = 'P0001';
+    END IF;
     IF v_status IS DISTINCT FROM 'COMPLETED' THEN
-        RAISE EXCEPTION 'REVIEW_BOOKING_NOT_COMPLETED' USING ERRCODE = 'P0004';
+        RAISE EXCEPTION 'REVIEW_BOOKING_NOT_COMPLETED' USING ERRCODE = 'P0001';
     END IF;
     IF v_customer IS DISTINCT FROM NEW.customer_id THEN
-        RAISE EXCEPTION 'REVIEW_NOT_BOOKING_OWNER' USING ERRCODE = 'P0004';
+        RAISE EXCEPTION 'REVIEW_NOT_BOOKING_OWNER' USING ERRCODE = 'P0001';
+    END IF;
+    IF v_hotel IS DISTINCT FROM NEW.hotel_id THEN
+        RAISE EXCEPTION 'REVIEW_HOTEL_MISMATCH' USING ERRCODE = 'P0001';
     END IF;
     RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER trg_validate_review
+CREATE TRIGGER trg_validate_review_before
     BEFORE INSERT ON reviews
-    FOR EACH ROW EXECUTE FUNCTION fn_validate_review();
+    FOR EACH ROW EXECUTE FUNCTION fn_validate_review_before();
 
 -- Trigger 2: tự ghi audit_logs cho bookings, hotels, payments (T07)
 -- SECURITY DEFINER: app_rw không cần quyền INSERT trực tiếp vào audit_logs
@@ -80,36 +87,58 @@ SET search_path = public
 AS $$
 BEGIN
     INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, old_data, new_data)
-    VALUES (NULLIF(current_setting('app.current_user_id', TRUE), '')::BIGINT,
+    VALUES (NULLIF(current_setting('app.current_actor_id', TRUE), '')::BIGINT,
             TG_OP,
             TG_TABLE_NAME,
-            CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END,
+            (CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END)::TEXT,
             CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) END,
             CASE WHEN TG_OP IN ('INSERT', 'UPDATE') THEN to_jsonb(NEW) END);
     RETURN NULL;
 END;
 $$;
 
-CREATE TRIGGER trg_audit_bookings AFTER INSERT OR UPDATE OR DELETE ON bookings
+CREATE TRIGGER trg_audit_log_bookings AFTER INSERT OR UPDATE OR DELETE ON bookings
     FOR EACH ROW EXECUTE FUNCTION fn_audit_log_changes();
-CREATE TRIGGER trg_audit_hotels   AFTER INSERT OR UPDATE OR DELETE ON hotels
+CREATE TRIGGER trg_audit_log_hotels AFTER INSERT OR UPDATE OR DELETE ON hotels
     FOR EACH ROW EXECUTE FUNCTION fn_audit_log_changes();
-CREATE TRIGGER trg_audit_payments AFTER INSERT OR UPDATE OR DELETE ON payments
+CREATE TRIGGER trg_audit_log_payments AFTER INSERT OR UPDATE OR DELETE ON payments
     FOR EACH ROW EXECUTE FUNCTION fn_audit_log_changes();
 
--- Trigger 3: bảo vệ audit_logs không bị sửa/xóa (BR18)
-CREATE FUNCTION fn_block_audit_logs_change()
+-- Trigger 3: bất biến audit_logs và payments đã SUCCESS (BR18, T03)
+CREATE FUNCTION fn_immutable_audit_logs()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    RAISE EXCEPTION 'AUDIT_LOGS_IMMUTABLE' USING ERRCODE = 'P0005';
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'IMMUTABLE_RECORD_DELETE_FORBIDDEN' USING ERRCODE = 'P0003';
+    END IF;
+    RAISE EXCEPTION 'IMMUTABLE_RECORD_UPDATE_FORBIDDEN' USING ERRCODE = 'P0003';
 END;
 $$;
 
-CREATE TRIGGER trg_protect_audit_logs
+CREATE TRIGGER trg_immutable_audit_logs
     BEFORE UPDATE OR DELETE ON audit_logs
-    FOR EACH ROW EXECUTE FUNCTION fn_block_audit_logs_change();
+    FOR EACH ROW EXECUTE FUNCTION fn_immutable_audit_logs();
+
+CREATE FUNCTION fn_immutable_payments()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF OLD.status = 'SUCCESS' THEN
+        IF TG_OP = 'DELETE' THEN
+            RAISE EXCEPTION 'IMMUTABLE_RECORD_DELETE_FORBIDDEN' USING ERRCODE = 'P0003';
+        END IF;
+        RAISE EXCEPTION 'IMMUTABLE_FINALIZED_PAYMENT' USING ERRCODE = 'P0003';
+    END IF;
+    RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+CREATE TRIGGER trg_immutable_payments
+    BEFORE UPDATE OR DELETE ON payments
+    FOR EACH ROW EXECUTE FUNCTION fn_immutable_payments();
 
 -- -----------------------------------------------------------------------------
 -- 3. BA VIEWS
