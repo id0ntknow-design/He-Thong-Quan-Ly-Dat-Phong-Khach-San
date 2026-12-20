@@ -1,4 +1,4 @@
-﻿-- 1. idx_bookings_hotel_status_checkin (Q14)
+-- 1. idx_bookings_hotel_status_dates (Q14)
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, hotel_id, status, check_in_date
 FROM bookings
@@ -32,7 +32,7 @@ WHERE entity_type = 'bookings'
 ORDER BY created_at DESC
 LIMIT 20;
 
--- 5. idx_hotels_location_approved (Q06)
+-- 5. idx_hotels_location_rating (Q06)
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT id, code, name, location_id
 FROM hotels
