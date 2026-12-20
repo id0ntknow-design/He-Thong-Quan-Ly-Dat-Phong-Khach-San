@@ -1,29 +1,26 @@
-﻿-- Q06: Danh sach khach san dang mo ban (view cong khai)
+-- Q06: Danh sach khach san dang mo ban (view cong khai)
 SELECT
-    hotel_id,
-    hotel_code,
-    hotel_name,
+    id AS hotel_id,
+    code AS hotel_code,
+    name AS hotel_name,
     location_name,
     star_rating,
     avg_rating,
-    review_count,
-    min_base_price,
-    amenity_names
+    review_count
 FROM v_public_hotel_listings
 WHERE avg_rating >= 4.0
-ORDER BY avg_rating DESC, review_count DESC, min_base_price ASC NULLS LAST;
+ORDER BY avg_rating DESC, review_count DESC;
 
 -- Q07: Ty le lap day phong 30 ngay gan nhat
 SELECT
     hotel_id,
-    hotel_code,
     hotel_name,
     stay_date,
-    total_allotment,
-    booked_count,
-    held_count,
-    available_rooms,
-    occupancy_rate_pct
+    total_rooms AS total_allotment,
+    booked_rooms,
+    held_rooms,
+    (total_rooms - booked_rooms - held_rooms) AS available_rooms,
+    occupancy_pct AS occupancy_rate_pct
 FROM v_hotel_daily_occupancy
 WHERE stay_date >= CURRENT_DATE - INTERVAL '30 days'
 ORDER BY stay_date DESC, occupancy_rate_pct DESC;
@@ -31,13 +28,11 @@ ORDER BY stay_date DESC, occupancy_rate_pct DESC;
 -- Q08: Tong hop doanh thu thuc thu theo khach san & doi tac
 SELECT
     hotel_id,
-    hotel_code,
     hotel_name,
-    partner_id,
-    active_or_completed_bookings,
+    paid_bookings AS active_or_completed_bookings,
     total_charged,
     total_refunded,
-    net_collected
+    net_revenue AS net_collected
 FROM v_hotel_payment_summary
 ORDER BY net_collected DESC, active_or_completed_bookings DESC;
 
