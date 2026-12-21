@@ -1,6 +1,6 @@
 # Hệ thống Quản lý Đặt phòng Khách sạn (DT07)
 
-PostgreSQL 18, Redis 7 và Prisma Migrate. Đề cương chi tiết: [Đề cương 3 tác nhân](De_cuong_do_an_CSDL_Dat_phong_khach_san_3_tac_nhan.md)
+PostgreSQL 18, Redis 7 và Prisma Migrate.
 
 ## Khởi tạo database
 

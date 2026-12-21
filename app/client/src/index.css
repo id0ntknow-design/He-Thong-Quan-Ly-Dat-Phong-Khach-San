@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@import "./shell.css";
+
+/*
+ * VinaStay OTA — Global Design System Tokens (Tailwind CSS 4)
+ * Source of truth: design-system/vinastay-ota-refined/MASTER.md
+ */
+@theme {
+  /* Brand & Action Colors */
+  --color-primary: #0ea5e9;
+  --color-primary-hover: #0284c7;
+  --color-on-primary: #0f172a;
+  --color-secondary: #38bdf8;
+  --color-on-secondary: #0f172a;
+
+  /* CTA / Accent (REQUIRED dark foreground #000000 for WCAG AA 5.90:1 contrast) */
+  --color-accent: #ea580c;
+  --color-accent-hover: #c2410c;
+  --color-on-accent: #000000;
+  --color-cta: #ea580c;
+  --color-cta-hover: #c2410c;
+  --color-on-cta: #000000;
+
+  /* Surfaces & Ink */
+  --color-background: #f0f9ff;
+  --color-canvas: #f0f9ff;
+  --color-foreground: #0c4a6e;
+  --color-ink: #0f172a;
+  --color-card: #ffffff;
+  --color-card-foreground: #0c4a6e;
+  --color-muted: #e8f2f8;
+  --color-muted-foreground: #475569;
+
+  /* Borders & Focus Ring */
+  --color-border: #bae6fd;
+  --color-border-neutral: #cbd5e1;
+  --color-ring: #0f172a;
+
+  /* Semantic Status Colors */
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+  --color-warning: #b45309;
+  --color-warning-soft: #fef3c7;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-destructive-soft: #fee2e2;
+  --color-destructive-soft-foreground: #b91c1c;
+
+  /* Typography */
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Spacing Scale */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+
+  /* Radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* Elevation Shadows */
+  --shadow-sm: 0 1px 2px rgba(12, 74, 110, 0.06);
+  --shadow-md: 0 4px 12px rgba(12, 74, 110, 0.08);
+  --shadow-lg: 0 12px 28px rgba(12, 74, 110, 0.12);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-ink);
+  }
+
+  button,
+  a,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  :is(input, select, textarea):focus-visible {
+    border-color: var(--color-primary);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .btn-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    transition: background-color 180ms ease;
+  }
+
+  .btn-cta:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+  }
+
+  .btn-cta:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-primary-sky {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    transition: background-color 180ms ease;
+  }
+
+  .btn-primary-sky:hover:not(:disabled) {
+    background-color: var(--color-primary-hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
