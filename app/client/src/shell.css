@@ -71,12 +71,12 @@
   max-width: 90rem;
 }
 
-/* Brand — Traveloka Blue Mark */
+/* Brand — Deep Cobalt Navy Mark */
 .app-brand {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  color: var(--color-primary);
+  color: var(--color-brand-navy);
   font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -87,27 +87,87 @@
 .app-brand-mark {
   display: grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border-radius: 0.75rem;
-  background: linear-gradient(135deg, #0194f3 0%, #0770cd 100%);
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-brand-navy);
   color: #ffffff;
-  box-shadow: 0 4px 10px rgba(1, 148, 243, 0.28);
 }
 
 .app-brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.08;
+  line-height: 1.1;
 }
 
 .app-brand-sub {
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--color-muted-foreground);
   margin-top: 0.1rem;
+}
+
+/* Role-Specific Shell Themes */
+.app-customer .app-header {
+  background-color: var(--color-brand-navy);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.app-customer .app-brand,
+.app-customer .app-brand-sub,
+.app-customer .app-nav-link {
+  color: #ffffff;
+}
+
+.app-customer .app-brand-mark {
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.app-customer .app-brand-sub {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.app-customer .app-nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.app-customer .app-nav-link[aria-current="page"] {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.app-partner {
+  background-color: var(--color-partner-canvas);
+}
+
+.app-admin {
+  background-color: var(--color-admin-canvas);
+}
+
+.app-admin .app-sidebar {
+  background-color: var(--color-admin-navy);
+  border-right-color: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.app-admin .app-sidebar-label {
+  color: #94a3b8;
+}
+
+.app-admin .app-sidebar .app-nav-link {
+  color: #cbd5e1;
+}
+
+.app-admin .app-sidebar .app-nav-link:hover {
+  background-color: var(--color-admin-navy-hover);
+  color: #ffffff;
+}
+
+.app-admin .app-sidebar .app-nav-link[aria-current="page"] {
+  background-color: var(--color-brand-navy);
+  color: #ffffff;
 }
 
 /* Role pill shown in Partner/Admin header to separate workspace context */

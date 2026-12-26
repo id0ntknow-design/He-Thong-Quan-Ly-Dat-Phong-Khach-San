@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
+import { ToastProvider } from './components/ui/Toast.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage.tsx';
 import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage.tsx';
@@ -18,7 +19,8 @@ import { PartnerReportsPage } from './pages/partner/PartnerReportsPage.tsx';
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
         <Layout>
           <Routes>
             <Route path="/" element={<Navigate to="/search" replace />} />
@@ -107,7 +109,8 @@ export function App() {
             <Route path="*" element={<Navigate to="/search" replace />} />
           </Routes>
         </Layout>
-      </BrowserRouter>
+        </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   );
 }

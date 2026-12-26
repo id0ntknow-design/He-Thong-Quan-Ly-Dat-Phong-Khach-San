@@ -352,8 +352,8 @@ JOIN locations l ON l.id = h.location_id
 WHERE h.approval_status = 'APPROVED'
   AND h.is_active = TRUE;
 
--- 2. v_hotel_daily_occupancy: Tỷ lệ phòng đã đặt theo khách sạn và ngày
-CREATE OR REPLACE VIEW v_hotel_daily_occupancy AS
+-- 2. v_hotel_daily_performance: Hiệu quả khai thác phòng theo ngày (Occupancy, ADR, RevPAR)
+CREATE OR REPLACE VIEW v_hotel_daily_performance AS
 SELECT
     h.id   AS hotel_id,
     h.code AS hotel_code,
@@ -366,7 +366,16 @@ SELECT
     ROUND(
         SUM(ri.booked_count)::NUMERIC * 100.0 / NULLIF(SUM(ri.total_allotment), 0),
         2
-    ) AS occupancy_rate_pct
+    ) AS occupancy_rate_pct,
+    COALESCE(
+        ROUND(SUM(ri.booked_count * ri.nightly_price)::NUMERIC / NULLIF(SUM(ri.booked_count), 0), 0),
+        0
+    )::NUMERIC(18, 0) AS avg_nightly_price,
+    COALESCE(SUM(ri.booked_count * ri.nightly_price), 0)::NUMERIC(18, 0) AS estimated_daily_revenue,
+    COALESCE(
+        ROUND(SUM(ri.booked_count * ri.nightly_price)::NUMERIC / NULLIF(SUM(ri.total_allotment), 0), 0),
+        0
+    )::NUMERIC(18, 0) AS daily_revpar
 FROM hotels h
 JOIN room_types rt ON rt.hotel_id = h.id
 JOIN room_inventory ri ON ri.room_type_id = rt.id
@@ -456,7 +465,7 @@ REVOKE ALL ON ALL PROCEDURES IN SCHEMA public FROM reporting_ro;
 
 GRANT SELECT ON
     v_public_hotel_listings,
-    v_hotel_daily_occupancy,
+    v_hotel_daily_performance,
     v_hotel_payment_summary
     TO reporting_ro;
 

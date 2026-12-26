@@ -1012,7 +1012,7 @@ export const openApiSpec = {
     '/api/v1/partner/reports/occupancy': {
       get: {
         tags: ['Reports'],
-        summary: 'Partner occupancy report from v_hotel_daily_occupancy + Q09 (BR01)',
+        summary: 'Partner daily performance report from v_hotel_daily_performance + Q09 (BR01)',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'hotelId', in: 'query', schema: { type: 'string' } },

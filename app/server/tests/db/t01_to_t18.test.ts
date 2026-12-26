@@ -1236,7 +1236,7 @@ describe('PostgreSQL 18 Real Acceptance Suite (T01-T18)', () => {
     expect(colNames).not.toContain('tax_code');
     expect(colNames).not.toContain('contact_phone');
 
-    const occRes = await env.reportingRoPool.query('SELECT * FROM v_hotel_daily_occupancy LIMIT 1');
+    const occRes = await env.reportingRoPool.query('SELECT * FROM v_hotel_daily_performance LIMIT 1');
     expect(occRes.rows).toHaveLength(1);
 
     const paySummaryRes = await env.reportingRoPool.query('SELECT * FROM v_hotel_payment_summary LIMIT 1');

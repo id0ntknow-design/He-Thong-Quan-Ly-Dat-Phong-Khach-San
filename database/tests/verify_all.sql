@@ -301,7 +301,7 @@ BEGIN
     -- T18: Kiểm tra phân quyền reporting_ro & app_rw
     SET LOCAL ROLE reporting_ro;
     PERFORM * FROM v_public_hotel_listings LIMIT 1;
-    PERFORM * FROM v_hotel_daily_occupancy LIMIT 1;
+    PERFORM * FROM v_hotel_daily_performance LIMIT 1;
     PERFORM * FROM v_hotel_payment_summary LIMIT 1;
 
     BEGIN

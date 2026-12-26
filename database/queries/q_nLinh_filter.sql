@@ -1,4 +1,4 @@
--- Truy vấn nhóm dễ (NLinh): Q12, Q15, Q16
+-- Truy vấn (NLinh): Q12, Q15, Q16
 
 -- === Q12: Khách sạn đã duyệt chưa có đơn trong 30 ngày qua ở trạng thái CONFIRMED/CHECKED_IN/COMPLETED ===
 SELECT h.code, h.name

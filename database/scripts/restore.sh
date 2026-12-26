@@ -52,7 +52,7 @@ DST_ACL=$(docker compose -f "$ROOT_DIR/docker-compose.yml" exec -T postgres \
     psql -U "$PG_USER" -d "$RESTORE_DB" -At -v ON_ERROR_STOP=1 -c "
       SELECT has_table_privilege('app_rw', 'public.bookings', 'SELECT')
          AND has_table_privilege('reporting_ro', 'public.v_public_hotel_listings', 'SELECT')
-         AND has_table_privilege('reporting_ro', 'public.v_hotel_daily_occupancy', 'SELECT')
+         AND has_table_privilege('reporting_ro', 'public.v_hotel_daily_performance', 'SELECT')
          AND has_table_privilege('reporting_ro', 'public.v_hotel_payment_summary', 'SELECT')
          AND NOT has_table_privilege('reporting_ro', 'public.users', 'SELECT')
          AND NOT has_table_privilege('reporting_ro', 'public.partner_profiles', 'SELECT');")

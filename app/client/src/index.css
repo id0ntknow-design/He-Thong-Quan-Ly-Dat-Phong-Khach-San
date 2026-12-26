@@ -2,53 +2,74 @@
 @import "./shell.css";
 
 /*
- * VinaStay OTA — Traveloka-Inspired OTA Design System (Tailwind CSS 4)
+ * VinaStay OTA — Unified Design System (Tailwind CSS 4)
+ * Brand Anchor: Deep Cobalt Navy (#003B95) + Action Blue (#006CE4) + Highlight Gold (#FFB700)
+ * Three Role Expressions:
+ *   - CUSTOMER: Travel Booking Marketplace (#003B95 header, photography-led, #F5F7FA canvas)
+ *   - PARTNER:  Hotel Property Management (#F4F6F9 operational canvas, light sidebar)
+ *   - ADMIN:    Platform Administration (#0B1F3A dark-navy sidebar, #F1F5F9 governance canvas)
  */
 @theme {
-  /* Brand & Action Colors — Signature Traveloka Blue & Deep Navy */
-  --color-primary: #0194f3;
-  --color-primary-hover: #007ce8;
+  /* Brand & Action Colors */
+  --color-brand-navy: #003b95;
+  --color-brand-navy-deep: #00224f;
+  --color-admin-navy: #0b1f3a;
+  --color-admin-navy-hover: #132d52;
+
+  --color-primary: #006ce4;
+  --color-primary-hover: #0057b8;
   --color-on-primary: #ffffff;
-  --color-secondary: #0770cd;
+  --color-secondary: #003b95;
   --color-on-secondary: #ffffff;
 
-  /* CTA / Accent — Signature Traveloka Orange */
-  --color-accent: #ff5e1f;
-  --color-accent-hover: #e04d12;
-  --color-on-accent: #ffffff;
-  --color-cta: #ff5e1f;
-  --color-cta-hover: #e04d12;
+  /* Highlight / CTA Accent (Search border, rating badge accent, urgent CTAs) */
+  --color-accent: #ffb700;
+  --color-accent-hover: #e5a400;
+  --color-on-accent: #1a1a1a;
+  --color-cta: #006ce4;
+  --color-cta-hover: #0057b8;
   --color-on-cta: #ffffff;
 
-  /* Surfaces & Ink — Clean Traveloka Light Gray Canvas */
-  --color-background: #f2f3f3;
-  --color-canvas: #f2f3f3;
-  --color-foreground: #073e68;
-  --color-ink: #03121a;
+  /* Surfaces & Ink */
+  --color-background: #f5f7fa;
+  --color-canvas: #f5f7fa;
+  --color-partner-canvas: #f4f6f9;
+  --color-admin-canvas: #f1f5f9;
+  --color-foreground: #0f172a;
+  --color-ink: #1a1a1a;
   --color-card: #ffffff;
-  --color-card-foreground: #03121a;
-  --color-muted: #eef2f5;
-  --color-muted-foreground: #687176;
+  --color-card-foreground: #1a1a1a;
+  --color-muted: #eef2f6;
+  --color-muted-foreground: #595959;
 
   /* Borders & Focus Ring */
-  --color-border: #dadfe3;
-  --color-border-neutral: #cdd0d1;
-  --color-ring: #0194f3;
+  --color-border: #dce3ec;
+  --color-border-neutral: #cbd5e1;
+  --color-ring: #006ce4;
 
   /* Semantic Status Colors */
-  --color-success: #00875a;
-  --color-success-soft: #e3fcef;
-  --color-warning: #d97706;
-  --color-warning-soft: #fef3c7;
-  --color-destructive: #e5252a;
+  --color-success: #008234;
+  --color-success-soft: #ecfdf5;
+  --color-warning: #b45309;
+  --color-warning-soft: #fffbeb;
+  --color-destructive: #d4111e;
   --color-on-destructive: #ffffff;
-  --color-destructive-soft: #ffebe6;
-  --color-destructive-soft-foreground: #bf2600;
+  --color-destructive-soft: #fef2f2;
+  --color-destructive-soft-foreground: #991b1b;
 
   /* Typography */
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Lora", Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type Scale */
+  --text-display: 2rem;
+  --text-h1: 1.75rem;
+  --text-h2: 1.25rem;
+  --text-h3: 1rem;
+  --text-body: 0.875rem;
+  --text-caption: 0.75rem;
 
   /* Spacing Scale */
   --space-xs: 0.25rem;
@@ -59,16 +80,19 @@
   --space-2xl: 3rem;
   --space-3xl: 4rem;
 
-  /* Radii */
+  /* Border Radius */
+  --radius-xs: 0.25rem;
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
+  --radius-pill: 9999px;
 
-  /* Elevation Shadows */
-  --shadow-sm: 0 1px 3px rgba(3, 18, 26, 0.06);
-  --shadow-md: 0 4px 12px rgba(3, 18, 26, 0.08);
-  --shadow-lg: 0 12px 28px rgba(3, 18, 26, 0.12);
+  /* Shadow System (Restrained — used for overlays, sticky rails, and active search bar) */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 16px 36px rgba(11, 31, 58, 0.16);
 }
 
 @layer base {
@@ -76,6 +100,8 @@
     font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-ink);
+    font-size: 16px;
+    line-height: 1.5;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -87,6 +113,14 @@
     font-family: var(--font-sans);
     background-color: var(--color-background);
     color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-ink);
+    letter-spacing: -0.02em;
   }
 
   button,
@@ -118,19 +152,19 @@
     min-height: 2.75rem;
     padding: 0.625rem 1.25rem;
     border-radius: var(--radius-sm);
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
+    background-color: var(--color-cta);
+    color: var(--color-on-cta);
     font-weight: 700;
-    font-size: 0.9375rem;
-    transition: background-color 180ms ease;
+    font-size: 0.875rem;
+    transition: background-color 160ms ease;
   }
 
   .btn-cta:hover:not(:disabled) {
-    background-color: var(--color-accent-hover);
+    background-color: var(--color-cta-hover);
   }
 
   .btn-cta:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
   }
 
@@ -145,8 +179,8 @@
     background-color: var(--color-primary);
     color: var(--color-on-primary);
     font-weight: 700;
-    font-size: 0.9375rem;
-    transition: background-color 180ms ease;
+    font-size: 0.875rem;
+    transition: background-color 160ms ease;
   }
 
   .btn-primary-sky:hover:not(:disabled) {

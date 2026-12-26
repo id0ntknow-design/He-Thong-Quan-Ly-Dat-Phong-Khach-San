@@ -1,48 +1,50 @@
 import {
-  ArrowRight,
   BedDouble,
   Calendar,
-  CheckCircle2,
-  Loader2,
   MapPin,
   Search,
-  ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
-  Star,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/endpoints.ts';
 import type { AmenityDto, LocationTreeNode, SearchHotelItemDto } from '../../api/types.ts';
 import { ConflictAlertBanner } from '../../components/ConflictAlertBanner.tsx';
+import { HotelSearchCard } from '../../components/customer/HotelSearchCard.tsx';
+import {
+  SearchFilterPanel,
+  type QuickDestination,
+} from '../../components/customer/SearchFilterPanel.tsx';
 import { CacheTelemetryBadge } from '../../components/StatusBadge.tsx';
-import './search.css';
-import { formatDateVi, formatVnd, toIsoDate } from '../../lib/format.ts';
+import {
+  Button,
+  Card,
+  Drawer,
+  EmptyState,
+  LoadingState,
+  Pagination,
+  Select,
+} from '../../components/ui/index.ts';
+import { formatDateVi, toIsoDate } from '../../lib/format.ts';
+import { HERO_BACKGROUND_IMAGE, HERO_FALLBACK_IMAGE } from '../../lib/hotelMediaAdapter.ts';
 
 interface FlatLocationOption {
   code: string;
   label: string;
 }
 
-const QUICK_DESTINATIONS = [
+type SortOption = 'recommended' | 'price_asc' | 'price_desc' | 'rating_desc' | 'stars_desc';
+
+const PAGE_SIZE = 6;
+
+const QUICK_DESTINATIONS: QuickDestination[] = [
   { code: 'VN-HN', label: 'Hà Nội' },
   { code: 'VN-DN', label: 'Đà Nẵng' },
   { code: 'VN-HCM', label: 'TP. Hồ Chí Minh' },
   { code: 'VN-PQ', label: 'Phú Quốc' },
   { code: '', label: 'Tất cả điểm đến' },
 ];
-
-const CARD_THEMES = ['theme-bay', 'theme-sunset', 'theme-emerald', 'theme-royal'] as const;
-
-function getCardTheme(hotelId: string): string {
-  let hash = 0;
-  for (let i = 0; i < hotelId.length; i += 1) {
-    hash = (hash * 31 + hotelId.charCodeAt(i)) % CARD_THEMES.length;
-  }
-  return CARD_THEMES[Math.abs(hash) % CARD_THEMES.length];
-}
 
 function flattenLocationTree(nodes: LocationTreeNode[], depth = 0): FlatLocationOption[] {
   const out: FlatLocationOption[] = [];
@@ -56,17 +58,42 @@ function flattenLocationTree(nodes: LocationTreeNode[], depth = 0): FlatLocation
   return out;
 }
 
+function getLowestRoomPrice(hotel: SearchHotelItemDto): number {
+  if (hotel.availableRoomTypes.length === 0) return Number.POSITIVE_INFINITY;
+  return Math.min(...hotel.availableRoomTypes.map((r) => r.estimatedTotalAmount));
+}
+
 export function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [locations, setLocations] = useState<FlatLocationOption[]>([]);
   const [amenities, setAmenities] = useState<AmenityDto[]>([]);
 
-  const [locationCode, setLocationCode] = useState('VN-HN');
-  const [checkIn, setCheckIn] = useState(() => toIsoDate(1));
-  const [checkOut, setCheckOut] = useState(() => toIsoDate(3));
-  const [guests, setGuests] = useState(2);
-  const [roomsNeeded, setRoomsNeeded] = useState(1);
-  const [starRating, setStarRating] = useState<string>('');
-  const [selectedAmenities, setSelectedAmenities] = useState<string[]>([]);
+  const [locationCode, setLocationCode] = useState(
+    () => searchParams.get('locationCode') ?? 'VN-HN',
+  );
+  const [checkIn, setCheckIn] = useState(
+    () => searchParams.get('checkIn') || toIsoDate(1),
+  );
+  const [checkOut, setCheckOut] = useState(
+    () => searchParams.get('checkOut') || toIsoDate(3),
+  );
+  const [guests, setGuests] = useState(() =>
+    Math.max(1, Number(searchParams.get('guests')) || 2),
+  );
+  const [roomsNeeded, setRoomsNeeded] = useState(() =>
+    Math.max(1, Number(searchParams.get('roomsNeeded')) || 1),
+  );
+  const [starRating, setStarRating] = useState(() => searchParams.get('starRating') || '');
+  const [selectedAmenities, setSelectedAmenities] = useState<string[]>(() => {
+    const raw = searchParams.get('amenityCodes');
+    return raw ? raw.split(',').filter(Boolean) : [];
+  });
+
+  const [sortBy, setSortBy] = useState<SortOption>('recommended');
+  const [page, setPage] = useState(1);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [heroSrc, setHeroSrc] = useState(HERO_BACKGROUND_IMAGE);
 
   const [completedSearch, setCompletedSearch] = useState<{
     items: SearchHotelItemDto[];
@@ -75,21 +102,38 @@ export function SearchPage() {
     roomsNeeded: number;
     params: URLSearchParams;
   } | null>(null);
-  const [cacheMeta, setCacheMeta] = useState<{ hit: boolean; redisEnabled: boolean } | null>(null);
+  const [cacheMeta, setCacheMeta] = useState<{ hit: boolean; redisEnabled: boolean } | null>(
+    null,
+  );
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | string | null>(null);
 
   const runSearch = useCallback(
-    async (bypassCache = false, overrideLocation?: string) => {
-      const targetLocation = overrideLocation !== undefined ? overrideLocation : locationCode;
+    async (
+      bypassCache = false,
+      overrides?: {
+        locationCode?: string;
+        starRating?: string;
+        amenityCodes?: string[];
+      },
+    ) => {
+      const targetLocation =
+        overrides?.locationCode !== undefined ? overrides.locationCode : locationCode;
+      const targetStar =
+        overrides?.starRating !== undefined ? overrides.starRating : starRating;
+      const targetAmenities =
+        overrides?.amenityCodes !== undefined ? overrides.amenityCodes : selectedAmenities;
+
       if (checkOut <= checkIn) {
         setError('Ngày trả phòng phải sau ngày nhận phòng ít nhất 1 đêm.');
         return;
       }
+
       setError(null);
       setLoading(true);
       const started = performance.now();
+
       try {
         const res = await api.searchHotels({
           locationCode: targetLocation || undefined,
@@ -97,10 +141,23 @@ export function SearchPage() {
           checkOut,
           guests,
           roomsNeeded,
-          starRating: starRating ? Number(starRating) : undefined,
-          amenityCodes: selectedAmenities.length > 0 ? selectedAmenities.join(',') : undefined,
+          starRating: targetStar ? Number(targetStar) : undefined,
+          amenityCodes: targetAmenities.length > 0 ? targetAmenities.join(',') : undefined,
           bypassCache,
         });
+
+        const nextUrlParams = new URLSearchParams();
+        if (targetLocation) nextUrlParams.set('locationCode', targetLocation);
+        nextUrlParams.set('checkIn', checkIn);
+        nextUrlParams.set('checkOut', checkOut);
+        nextUrlParams.set('guests', String(guests));
+        nextUrlParams.set('roomsNeeded', String(roomsNeeded));
+        if (targetStar) nextUrlParams.set('starRating', targetStar);
+        if (targetAmenities.length > 0) {
+          nextUrlParams.set('amenityCodes', targetAmenities.join(','));
+        }
+        setSearchParams(nextUrlParams, { replace: true });
+
         setCompletedSearch({
           items: res.items,
           checkIn,
@@ -113,6 +170,7 @@ export function SearchPage() {
             roomsNeeded: String(roomsNeeded),
           }),
         });
+        setPage(1);
         setCacheMeta(res.cache);
         setLatencyMs(Math.round(performance.now() - started));
       } catch (err) {
@@ -121,7 +179,16 @@ export function SearchPage() {
         setLoading(false);
       }
     },
-    [locationCode, checkIn, checkOut, guests, roomsNeeded, starRating, selectedAmenities],
+    [
+      locationCode,
+      checkIn,
+      checkOut,
+      guests,
+      roomsNeeded,
+      starRating,
+      selectedAmenities,
+      setSearchParams,
+    ],
   );
 
   useEffect(() => {
@@ -137,237 +204,374 @@ export function SearchPage() {
 
   useEffect(() => {
     void runSearch(false);
-    // Initial default search only on mount; subsequent updates run via submit or quick refresh.
+    // Initial search on mount only; subsequent updates trigger on submit or filter action.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function toggleAmenity(code: string) {
-    setSelectedAmenities((prev) =>
-      prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code],
-    );
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void runSearch(false);
   }
 
   function handleQuickDestination(code: string) {
     setLocationCode(code);
-    void runSearch(false, code);
+    void runSearch(false, { locationCode: code });
   }
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    void runSearch();
+  function handleStarRatingChange(value: string) {
+    setStarRating(value);
+    void runSearch(false, { starRating: value });
   }
 
-  const filterCount = selectedAmenities.length + Number(Boolean(starRating));
+  function handleToggleAmenity(code: string) {
+    const next = selectedAmenities.includes(code)
+      ? selectedAmenities.filter((item) => item !== code)
+      : [...selectedAmenities, code];
+    setSelectedAmenities(next);
+    void runSearch(false, { amenityCodes: next });
+  }
+
+  function handleResetFilters() {
+    setStarRating('');
+    setSelectedAmenities([]);
+    void runSearch(false, { starRating: '', amenityCodes: [] });
+  }
+
+  const sortedItems = useMemo(() => {
+    const items = completedSearch?.items ?? [];
+    if (sortBy === 'recommended') return items;
+    const copy = [...items];
+    switch (sortBy) {
+      case 'price_asc':
+        return copy.sort((a, b) => getLowestRoomPrice(a) - getLowestRoomPrice(b));
+      case 'price_desc':
+        return copy.sort((a, b) => getLowestRoomPrice(b) - getLowestRoomPrice(a));
+      case 'rating_desc':
+        return copy.sort((a, b) => b.avgRating - a.avgRating || b.reviewCount - a.reviewCount);
+      case 'stars_desc':
+        return copy.sort((a, b) => b.starRating - a.starRating);
+      default:
+        return copy;
+    }
+  }, [completedSearch, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return sortedItems.slice(start, start + PAGE_SIZE);
+  }, [sortedItems, safePage]);
+
+  const activeFilterCount = selectedAmenities.length + Number(Boolean(starRating));
+
+  const filterPanelNode = (
+    <SearchFilterPanel
+      starRating={starRating}
+      onStarRatingChange={handleStarRatingChange}
+      amenities={amenities}
+      selectedAmenities={selectedAmenities}
+      onToggleAmenity={handleToggleAmenity}
+      quickDestinations={QUICK_DESTINATIONS}
+      activeLocationCode={locationCode}
+      onSelectQuickDestination={handleQuickDestination}
+      onResetFilters={handleResetFilters}
+      hasActiveFilters={activeFilterCount > 0}
+    />
+  );
 
   return (
-    <div className="stay-search">
-      <section className="stay-hero" aria-labelledby="stay-search-title">
-        <div className="stay-hero-inner">
-          <span className="stay-eyebrow">
-            <Sparkles aria-hidden="true" />
-            Bộ sưu tập lưu trú tuyển chọn tại Việt Nam
-          </span>
-          <h1 id="stay-search-title">
-            Tìm chốn dừng chân<br />cho hành trình của bạn
-          </h1>
-          <p className="stay-hero-lead">
-            Đặt phòng trực tiếp với quỹ phòng thời gian thực, giữ chỗ nguyên tử và giá niêm yết rõ ràng theo từng đêm.
-          </p>
-          <div className="stay-trust-strip" aria-label="Cam kết dịch vụ">
-            <span><ShieldCheck aria-hidden="true" /> Xác nhận tức thì</span>
-            <span><CheckCircle2 aria-hidden="true" /> Không phụ phí ẩn</span>
-            <span><BedDouble aria-hidden="true" /> Tồn kho cập nhật theo đêm</span>
-          </div>
-        </div>
-      </section>
+    <div className="space-y-8 pb-10">
+      {/* Full-Bleed Vietnam Landscape Hero Banner (100% viewport width, ~500px desktop height) */}
+      <section
+        className="relative left-1/2 right-1/2 -ml-[50vw] -mr-[50vw] -mt-[clamp(1rem,2.5vw,1.75rem)] flex min-h-[360px] w-screen flex-col justify-center overflow-hidden bg-slate-900 pb-20 pt-12 text-white sm:min-h-[440px] sm:pb-24 sm:pt-14 lg:min-h-[500px]"
+        aria-labelledby="stay-search-title"
+      >
+        <img
+          src={heroSrc}
+          alt="Thung lũng núi non và cánh đồng xanh tại Việt Nam"
+          onError={() => {
+            if (heroSrc !== HERO_FALLBACK_IMAGE) {
+              setHeroSrc(HERO_FALLBACK_IMAGE);
+            }
+          }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950/65 via-slate-950/28 to-transparent"
+        />
 
-      <form onSubmit={handleSubmit} className="stay-form" aria-label="Tìm khách sạn">
-        <div className="stay-fields">
-          <label className="stay-destination">
-            <span><MapPin aria-hidden="true" /> Điểm đến</span>
-            <select value={locationCode} onChange={(e) => setLocationCode(e.target.value)}>
-              <option value="">Tất cả địa điểm</option>
-              {locationCode && !locations.some((location) => location.code === locationCode) && (
-                <option value={locationCode}>Hà Nội</option>
-              )}
-              {locations.map((location) => (
-                <option key={location.code} value={location.code}>{location.label}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span><Calendar aria-hidden="true" /> Nhận phòng</span>
-            <input type="date" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
-          </label>
-          <label>
-            <span><Calendar aria-hidden="true" /> Trả phòng</span>
-            <input type="date" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
-          </label>
-          <label>
-            <span><Users aria-hidden="true" /> Số khách</span>
-            <input type="number" min={1} max={50} required value={guests}
-              onChange={(e) => setGuests(Number(e.target.value))} />
-          </label>
-          <label>
-            <span><BedDouble aria-hidden="true" /> Số phòng</span>
-            <input type="number" min={1} max={20} required value={roomsNeeded}
-              onChange={(e) => setRoomsNeeded(Number(e.target.value))} />
-          </label>
-          <button type="submit" className="stay-action stay-submit" disabled={loading}>
-            {loading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Search aria-hidden="true" />}
-            Tìm phòng
-          </button>
-        </div>
-
-        <div className="stay-form-bottom">
-          <div className="stay-quick-destinations" role="group" aria-label="Điểm đến phổ biến">
-            <span className="stay-quick-label">Gợi ý nhanh:</span>
-            {QUICK_DESTINATIONS.map((dest) => (
-              <button
-                key={dest.code || 'all'}
-                type="button"
-                className="stay-dest-pill"
-                aria-pressed={locationCode === dest.code}
-                onClick={() => handleQuickDestination(dest.code)}
-              >
-                {dest.label}
-              </button>
-            ))}
-          </div>
-
-          <details className="stay-filters">
-            <summary><SlidersHorizontal aria-hidden="true" /> Bộ lọc nâng cao{filterCount > 0 && ` (${filterCount})`}</summary>
-            <div className="stay-filter-options">
-              <label className="stay-star-filter">
-                <span>Hạng sao tối thiểu</span>
-                <select value={starRating} onChange={(e) => setStarRating(e.target.value)}>
-                  <option value="">Tất cả hạng sao</option>
-                  <option value="3">Từ 3 sao</option>
-                  <option value="4">Từ 4 sao</option>
-                  <option value="5">5 sao</option>
-                </select>
-              </label>
-              {amenities.length > 0 && (
-                <fieldset>
-                  <legend>Tiện nghi</legend>
-                  <div className="stay-amenities">
-                    {amenities.map((amenity) => (
-                      <button key={amenity.id} type="button" className="stay-chip"
-                        aria-pressed={selectedAmenities.includes(amenity.code)}
-                        onClick={() => toggleAmenity(amenity.code)}>
-                        {amenity.name}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-            </div>
-          </details>
-        </div>
-      </form>
-
-      {error && (
-        <ConflictAlertBanner error={error} onRefresh={() => void runSearch(true)}
-          refreshing={loading} onDismiss={() => setError(null)} />
-      )}
-
-      <section className="stay-results" aria-labelledby="stay-results-title" aria-busy={loading}>
-        <div className="stay-results-heading">
-          <div>
-            <h2 id="stay-results-title">Khách sạn còn phòng</h2>
-            <p role="status">
-              {loading ? 'Đang tìm phòng phù hợp…' : completedSearch &&
-                `${completedSearch.items.length} khách sạn · ${formatDateVi(completedSearch.checkIn)} – ${formatDateVi(completedSearch.checkOut)}`}
+        {/* Inner Slogan Container aligned with Search Form, Sidebar & Hotel Cards */}
+        <div className="relative z-10 mx-auto w-full max-w-6xl px-4 sm:px-6">
+          <div className="max-w-xl space-y-3.5">
+            <h1
+              id="stay-search-title"
+              className="font-serif text-3xl font-bold leading-[1.18] tracking-tight text-white drop-shadow-xs sm:text-5xl lg:text-[3.25rem]"
+            >
+              Tìm chốn dừng chân giữa lòng Việt Nam
+            </h1>
+            <p className="line-clamp-2 max-w-md text-sm leading-relaxed text-white/95 sm:text-base">
+              Khám phá khách sạn và khu nghỉ dưỡng tuyển chọn trên khắp Việt Nam với quỹ phòng thời gian thực và giá niêm yết minh bạch.
             </p>
           </div>
         </div>
-
-        {!loading && completedSearch?.items.length === 0 && (
-          <div className="stay-empty">
-            <BedDouble aria-hidden="true" />
-            <h3>Chưa tìm thấy phòng phù hợp</h3>
-            <p>Thử đổi ngày lưu trú, chọn điểm đến khác hoặc bỏ bớt bộ lọc tiện nghi.</p>
-          </div>
-        )}
-
-        {completedSearch && (
-          <div className="stay-grid">
-            {completedSearch.items.map((hotel) => {
-              const lowestTotal = Math.min(...hotel.availableRoomTypes.map((room) => room.estimatedTotalAmount));
-              const totalAvailable = hotel.availableRoomTypes.reduce((sum, room) => sum + room.minAvailableRooms, 0);
-              const isScarce = totalAvailable > 0 && totalAvailable <= 2;
-
-              return (
-                <article className="stay-hotel" key={hotel.hotelId}>
-                  <div className={`stay-hotel-media ${getCardTheme(hotel.hotelId)}`}>
-                    <div className="stay-media-top">
-                      <span className="stay-star-badge">
-                        <Star aria-hidden="true" />
-                        {hotel.starRating} sao
-                      </span>
-                      {totalAvailable > 0 && (
-                        <span className={isScarce ? 'stay-avail-badge scarce' : 'stay-avail-badge'}>
-                          {isScarce ? `Chỉ còn ${totalAvailable} phòng` : `Còn ${totalAvailable} phòng trống`}
-                        </span>
-                      )}
-                    </div>
-                    <div className="stay-media-bottom">
-                      <span className="stay-media-location">
-                        <MapPin aria-hidden="true" />
-                        {hotel.locationName}
-                      </span>
-                      {hotel.reviewCount > 0 && (
-                        <span className="stay-score-pill">
-                          <strong>{hotel.avgRating.toFixed(1)}</strong>
-                          <span>/5 · {hotel.reviewCount} đánh giá</span>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="stay-hotel-body">
-                    <div className="stay-hotel-info">
-                      <h3>{hotel.hotelName}</h3>
-                      <p className="stay-room-summary">
-                        {hotel.availableRoomTypes.length} hạng phòng đang mở bán
-                      </p>
-                      {hotel.amenityNames.length > 0 && (
-                        <div className="stay-perk-tags" aria-label="Tiện nghi nổi bật">
-                          {hotel.amenityNames.slice(0, 4).map((name) => (
-                            <span key={name} className="stay-perk-tag">{name}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="stay-hotel-footer">
-                      <div>
-                        <span className="stay-price-label">Từ · {completedSearch.roomsNeeded} phòng, cả kỳ lưu trú</span>
-                        <strong className="tabular-nums">
-                          {Number.isFinite(lowestTotal) ? formatVnd(lowestTotal) : 'Xem giá phòng'}
-                        </strong>
-                      </div>
-                      <Link className="stay-action stay-cta-link" to={`/hotels/${hotel.hotelId}?${completedSearch.params}`}>
-                        Xem phòng <ArrowRight aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
       </section>
 
-      {cacheMeta && (
-        <details className="stay-demo">
-          <summary>Thông tin demo &amp; bộ nhớ đệm</summary>
-          <div>
-            <CacheTelemetryBadge locationScope hit={cacheMeta.hit} redisEnabled={cacheMeta.redisEnabled} latencyMs={latencyMs} />
-            <button type="button" disabled={loading} onClick={() => void runSearch(true)}>Tải lại từ PostgreSQL</button>
-          </div>
-        </details>
-      )}
+      {/* Elevated White Search Form Overlapping Hero Bottom Edge (Container Width) */}
+      <div className="relative z-20 mx-auto -mt-20 max-w-6xl px-4 sm:-mt-22 sm:px-6">
+        <form
+          onSubmit={handleSubmit}
+          aria-label="Tìm khách sạn"
+          className="rounded-[20px] border border-slate-200/90 bg-card p-3 shadow-[0_18px_40px_rgba(11,31,58,0.14)] sm:p-3.5"
+        >
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.55fr_1fr_1fr_0.75fr_0.75fr_auto]">
+              <label className="flex flex-col rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/15">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Điểm đến
+                </span>
+                <select
+                  value={locationCode}
+                  onChange={(e) => setLocationCode(e.target.value)}
+                  className="mt-1 w-full bg-transparent text-sm font-semibold text-ink focus:outline-none"
+                >
+                  <option value="">Tất cả địa điểm</option>
+                  {locationCode && !locations.some((loc) => loc.code === locationCode) && (
+                    <option value={locationCode}>Hà Nội</option>
+                  )}
+                  {locations.map((loc) => (
+                    <option key={loc.code} value={loc.code}>
+                      {loc.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/15">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Calendar className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Nhận phòng
+                </span>
+                <input
+                  type="date"
+                  required
+                  value={checkIn}
+                  onChange={(e) => setCheckIn(e.target.value)}
+                  className="mt-1 w-full bg-transparent text-sm font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/15">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Calendar className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Trả phòng
+                </span>
+                <input
+                  type="date"
+                  required
+                  value={checkOut}
+                  onChange={(e) => setCheckOut(e.target.value)}
+                  className="mt-1 w-full bg-transparent text-sm font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/15">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Số khách
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  required
+                  value={guests}
+                  onChange={(e) => setGuests(Number(e.target.value))}
+                  className="mt-1 w-full bg-transparent text-sm font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </label>
+
+              <label className="flex flex-col rounded-xl border border-slate-200 bg-card px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-slate-50/70 focus-within:border-primary focus-within:bg-card focus-within:ring-2 focus-within:ring-primary/15">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <BedDouble className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Số phòng
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  required
+                  value={roomsNeeded}
+                  onChange={(e) => setRoomsNeeded(Number(e.target.value))}
+                  className="mt-1 w-full bg-transparent text-sm font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </label>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={loading}
+                leftIcon={<Search className="h-4 w-4" />}
+                className="h-full min-h-14 rounded-xl px-7 text-sm font-bold shadow-sm sm:col-span-2 lg:col-span-1"
+              >
+                Tìm phòng
+              </Button>
+            </div>
+          </form>
+        </div>
+
+      {/* Main Content: 260px Filter Sidebar (Desktop) + Results List */}
+      <div className="mx-auto max-w-6xl space-y-4 px-4 sm:px-6">
+        {error && (
+          <ConflictAlertBanner
+            error={error}
+            onRefresh={() => void runSearch(true)}
+            refreshing={loading}
+            onDismiss={() => setError(null)}
+          />
+        )}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          {/* Desktop Left Filter Sidebar */}
+          <aside className="hidden lg:block" aria-label="Bộ lọc tìm kiếm">
+            <Card padding="md" className="sticky top-20">
+              {filterPanelNode}
+            </Card>
+          </aside>
+
+          {/* Results Column */}
+          <section className="min-w-0 space-y-4" aria-labelledby="stay-results-title" aria-busy={loading}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 id="stay-results-title" className="text-lg font-bold text-ink">
+                  Khách sạn còn phòng
+                </h2>
+                <p role="status" className="text-sm text-muted-foreground tabular-nums">
+                  {loading
+                    ? 'Đang tìm phòng phù hợp...'
+                    : completedSearch
+                      ? `${sortedItems.length} khách sạn · ${formatDateVi(completedSearch.checkIn)} – ${formatDateVi(completedSearch.checkOut)}`
+                      : ''}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<SlidersHorizontal className="h-4 w-4" />}
+                  onClick={() => setMobileFilterOpen(true)}
+                  className="lg:hidden"
+                >
+                  Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                </Button>
+
+                <Select
+                  aria-label="Sắp xếp kết quả"
+                  value={sortBy}
+                  onChange={(e) => {
+                    setSortBy(e.target.value as SortOption);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: 'recommended', label: 'Sắp xếp: Đề xuất' },
+                    { value: 'price_asc', label: 'Giá: Thấp đến cao' },
+                    { value: 'price_desc', label: 'Giá: Cao đến thấp' },
+                    { value: 'rating_desc', label: 'Đánh giá cao nhất' },
+                    { value: 'stars_desc', label: 'Hạng sao cao nhất' },
+                  ]}
+                  containerClassName="w-48"
+                />
+              </div>
+            </div>
+
+            {loading && !completedSearch && (
+              <LoadingState label="Đang tải danh sách khách sạn..." />
+            )}
+
+            {!loading && completedSearch && sortedItems.length === 0 && (
+              <EmptyState
+                icon={<BedDouble className="h-5 w-5" />}
+                title="Chưa tìm thấy phòng phù hợp"
+                description="Thử đổi ngày lưu trú, chọn điểm đến khác hoặc bỏ bớt bộ lọc tiện nghi."
+                action={
+                  activeFilterCount > 0 ? (
+                    <Button variant="secondary" onClick={handleResetFilters}>
+                      Xóa bộ lọc hiện tại
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )}
+
+            {completedSearch && paginatedItems.length > 0 && (
+              <div className="space-y-3">
+                {paginatedItems.map((hotel) => (
+                  <HotelSearchCard
+                    key={hotel.hotelId}
+                    hotel={hotel}
+                    roomsNeeded={completedSearch.roomsNeeded}
+                    detailParams={completedSearch.params}
+                  />
+                ))}
+              </div>
+            )}
+
+            {completedSearch && sortedItems.length > PAGE_SIZE && (
+              <Pagination
+                page={safePage}
+                totalPages={totalPages}
+                total={sortedItems.length}
+                onPageChange={(nextPage) => {
+                  setPage(nextPage);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            )}
+
+            {cacheMeta && (
+              <details className="rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+                <summary className="cursor-pointer font-semibold text-foreground">
+                  Thông tin bộ nhớ đệm tìm kiếm
+                </summary>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <CacheTelemetryBadge
+                    locationScope
+                    hit={cacheMeta.hit}
+                    redisEnabled={cacheMeta.redisEnabled}
+                    latencyMs={latencyMs}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={loading}
+                    onClick={() => void runSearch(true)}
+                  >
+                    Tải lại từ PostgreSQL
+                  </Button>
+                </div>
+              </details>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* Mobile / Tablet Filter Drawer */}
+      <Drawer
+        open={mobileFilterOpen}
+        onClose={() => setMobileFilterOpen(false)}
+        title="Bộ lọc tìm kiếm"
+        side="left"
+        size="sm"
+        footer={
+          <Button variant="primary" onClick={() => setMobileFilterOpen(false)}>
+            Xem kết quả ({sortedItems.length})
+          </Button>
+        }
+      >
+        {filterPanelNode}
+      </Drawer>
     </div>
   );
 }

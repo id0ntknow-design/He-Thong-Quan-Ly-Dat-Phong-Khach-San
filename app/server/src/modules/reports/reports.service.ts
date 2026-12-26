@@ -20,6 +20,9 @@ interface DailyOccupancyRow {
   held_count: number;
   available_rooms: number;
   occupancy_rate_pct: Prisma.Decimal | number | string | null;
+  avg_nightly_price: Prisma.Decimal | number | string | null;
+  estimated_daily_revenue: Prisma.Decimal | number | string | null;
+  daily_revpar: Prisma.Decimal | number | string | null;
 }
 
 interface SoldOutRoomTypeRow {
@@ -100,7 +103,7 @@ function buildHotelFilter(column: string, hotelId?: bigint): Prisma.Sql {
   return Prisma.sql`AND ${Prisma.raw(column)} = ${hotelId}::bigint`;
 }
 
-/** Returns partner occupancy metrics from `v_hotel_daily_occupancy` + `Q09` (BR01). */
+/** Returns partner daily performance metrics from `v_hotel_daily_performance` + `Q09` (BR01). */
 export async function getPartnerOccupancyReport(
   partnerId: bigint,
   query: PartnerOccupancyQuery,
@@ -126,8 +129,11 @@ export async function getPartnerOccupancyReport(
         v.booked_count,
         v.held_count,
         v.available_rooms,
-        v.occupancy_rate_pct
-      FROM v_hotel_daily_occupancy v
+        v.occupancy_rate_pct,
+        v.avg_nightly_price,
+        v.estimated_daily_revenue,
+        v.daily_revpar
+      FROM v_hotel_daily_performance v
       JOIN hotels h ON h.id = v.hotel_id
       WHERE h.partner_id = ${partnerId}::bigint
         ${hotelFilter}
@@ -171,6 +177,11 @@ export async function getPartnerOccupancyReport(
       availableRooms: Number(row.available_rooms),
       occupancyRatePct:
         row.occupancy_rate_pct !== null ? Number(row.occupancy_rate_pct) : 0,
+      avgNightlyPrice:
+        row.avg_nightly_price !== null ? Number(row.avg_nightly_price) : 0,
+      estimatedDailyRevenue:
+        row.estimated_daily_revenue !== null ? Number(row.estimated_daily_revenue) : 0,
+      dailyRevpar: row.daily_revpar !== null ? Number(row.daily_revpar) : 0,
     })),
     soldOutRoomTypes: soldOutRows.map((row) => ({
       hotelId: row.hotel_id.toString(),

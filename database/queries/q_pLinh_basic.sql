@@ -1,4 +1,4 @@
--- Truy vấn nhóm dễ (PLinh): Q09, Q17, Q18, Q19
+-- Truy vấn (PLinh): Q09, Q17, Q18, Q19
 -- Lưu ý: Đã bỏ Q02 & Q05 vì trùng với view v_public_hotel_listings.
 
 -- === Q09: Loại phòng có số ngày mở bán đã hết chỗ (booked_count = total_allotment) trong tháng ===
