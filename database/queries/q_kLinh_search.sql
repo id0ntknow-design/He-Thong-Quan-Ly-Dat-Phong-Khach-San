@@ -1,4 +1,4 @@
--- Truy vấn nhóm tìm kiếm (KLinh): Q01, Q04, Q11, Q19
+-- Truy vấn nhóm tìm kiếm (KLinh): Q01, Q04, Q11
 
 -- === Q01: Loại phòng còn đủ số lượng chỗ cho toàn bộ khoảng lưu trú tại điểm đến ===
 WITH RECURSIVE target_dates AS (
@@ -29,6 +29,7 @@ JOIN room_inventory ri ON ri.room_type_id = rt.id
 WHERE h.approval_status = 'APPROVED'
   AND h.is_active = TRUE
   AND rt.is_active = TRUE
+  AND ri.is_closed = FALSE
   AND ri.stay_date >= td.check_in
   AND ri.stay_date < td.check_out
   AND NOT EXISTS (
@@ -43,6 +44,7 @@ WHERE h.approval_status = 'APPROVED'
   )
 GROUP BY h.code, h.name, rt.code, rt.name
 ORDER BY estimated_total_amount ASC;
+
 -- === Q04: Tỉnh/thành phố được chọn có những địa điểm con và khách sạn nào (CTE đệ quy) ===
 WITH RECURSIVE loc_tree AS (
     SELECT id, parent_id, code, name, level, name::TEXT AS path
@@ -58,6 +60,7 @@ FROM hotels h
 JOIN loc_tree lt ON lt.id = h.location_id
 WHERE h.approval_status = 'APPROVED'
 ORDER BY h.star_rating DESC, h.code;
+
 -- === Q11: Khách sạn sở hữu đầy đủ mọi tiện ích khách chọn (Phép chia quan hệ) ===
 WITH required_amenities AS (
     SELECT id FROM amenities WHERE code IN ('FREE_WIFI', 'POOL', 'PARKING')
@@ -65,6 +68,7 @@ WITH required_amenities AS (
 SELECT h.code, h.name, h.star_rating
 FROM hotels h
 WHERE h.approval_status = 'APPROVED'
+  AND h.is_active = TRUE
   AND NOT EXISTS (
       SELECT 1
         FROM required_amenities ra
@@ -76,23 +80,3 @@ WHERE h.approval_status = 'APPROVED'
        )
   )
 ORDER BY h.code;
--- === Q19: Phòng vật lý đúng loại còn có thể gán trong khoảng ngày được chọn ===
-SELECT h.code AS hotel_code,
-       rt.code AS room_type_code,
-       r.id AS room_id,
-       r.room_number,
-       r.floor,
-       r.status
-FROM rooms r
-JOIN room_types rt ON rt.id = r.room_type_id
-JOIN hotels h ON h.id = rt.hotel_id
-WHERE h.code = 'HTL-HCM-01'
-  AND r.status NOT IN ('MAINTENANCE', 'OUT_OF_SERVICE')
-  AND NOT EXISTS (
-      SELECT 1
-        FROM booking_items bi
-       WHERE bi.assigned_room_id = r.id
-         AND bi.is_active_stay = TRUE
-         AND bi.stay_period && daterange(CURRENT_DATE, CURRENT_DATE + 2, '[)')
-  )
-ORDER BY rt.code, r.room_number;

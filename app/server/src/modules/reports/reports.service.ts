@@ -1,9 +1,11 @@
 import { Prisma } from '@prisma/client';
+import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { assertHotelOwnership } from '../../middlewares/auth.js';
 import {
   parseAuditBoundaryDate,
   type AdminAuditLogsQuery,
+  type AdminUsersQuery,
   type PartnerHotelReportQuery,
   type PartnerOccupancyQuery,
 } from './reports.schema.js';
@@ -67,23 +69,30 @@ interface CancelStatsRow {
   cancel_rate_pct: Prisma.Decimal | number | string | null;
 }
 
-interface MonthlyOccupancyRow {
+interface MonthlyAdrRevparRow {
   hotel_id: bigint;
   hotel_code: string;
   hotel_name: string;
   stay_month: Date;
-  total_allotment: number;
-  total_booked: number;
-  occupancy_pct: Prisma.Decimal | number | string | null;
+  open_room_nights: number;
+  booked_room_nights: number;
+  room_revenue: Prisma.Decimal | number | string;
+  adr: Prisma.Decimal | number | string;
+  revpar: Prisma.Decimal | number | string;
 }
 
-interface UnreviewedBookingRow {
+interface ReviewDistributionRow {
   hotel_id: bigint;
   hotel_code: string;
   hotel_name: string;
-  booking_id: bigint;
-  booking_code: string;
-  check_out_date: Date;
+  review_count: number;
+  avg_rating: Prisma.Decimal | number | string;
+  star_5: number;
+  star_4: number;
+  star_3: number;
+  star_2: number;
+  star_1: number;
+  positive_rate_pct: Prisma.Decimal | number | string;
 }
 
 function buildHotelFilter(column: string, hotelId?: bigint): Prisma.Sql {
@@ -287,7 +296,7 @@ export async function getPartnerPaymentsReport(
   };
 }
 
-/** Returns partner operational overview (`Q13` cancel rate, `Q14` monthly occupancy, `Q17` unreviewed completed bookings) (BR01). */
+/** Returns partner operational overview (`Q13` cancel rate, `Q14` monthly ADR/RevPAR, `Q17` review star distribution) (BR01). */
 export async function getPartnerOverviewReport(
   partnerId: bigint,
   query: PartnerHotelReportQuery,
@@ -298,7 +307,7 @@ export async function getPartnerOverviewReport(
 
   const hotelFilter = buildHotelFilter('h.id', query.hotelId);
 
-  const [cancelRows, monthlyRows, unreviewedRows] = await Promise.all([
+  const [cancelRows, adrRevparRows, reviewDistRows] = await Promise.all([
     prisma.$queryRaw<CancelStatsRow[]>`
       WITH hotel_cancel_stats AS (
         SELECT
@@ -324,39 +333,72 @@ export async function getPartnerOverviewReport(
       FROM hotel_cancel_stats
       ORDER BY cancel_rate_pct DESC, total_orders DESC, hotel_code ASC
     `,
-    prisma.$queryRaw<MonthlyOccupancyRow[]>`
+    prisma.$queryRaw<MonthlyAdrRevparRow[]>`
+      WITH monthly_capacity AS (
+        SELECT
+          h.id AS hotel_id,
+          DATE_TRUNC('month', ri.stay_date)::date AS stay_month,
+          COALESCE(SUM(ri.total_allotment) FILTER (WHERE ri.is_closed = FALSE), 0)::int AS open_room_nights
+        FROM hotels h
+        JOIN room_types rt ON rt.hotel_id = h.id
+        JOIN room_inventory ri ON ri.room_type_id = rt.id
+        WHERE h.partner_id = ${partnerId}::bigint
+          ${hotelFilter}
+        GROUP BY h.id, DATE_TRUNC('month', ri.stay_date)::date
+      ),
+      monthly_revenue AS (
+        SELECT
+          b.hotel_id,
+          DATE_TRUNC('month', bnr.stay_date)::date AS stay_month,
+          COALESCE(SUM(bnr.quantity), 0)::int AS booked_room_nights,
+          COALESCE(SUM(bnr.quantity * bnr.nightly_price_snapshot), 0) AS room_revenue
+        FROM bookings b
+        JOIN hotels h ON h.id = b.hotel_id
+        JOIN booking_night_rates bnr ON bnr.booking_id = b.id
+        WHERE h.partner_id = ${partnerId}::bigint
+          ${hotelFilter}
+          AND b.status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED')
+        GROUP BY b.hotel_id, DATE_TRUNC('month', bnr.stay_date)::date
+      )
       SELECT
         h.id AS hotel_id,
         h.code AS hotel_code,
         h.name AS hotel_name,
-        DATE_TRUNC('month', ri.stay_date)::date AS stay_month,
-        SUM(ri.total_allotment)::int AS total_allotment,
-        SUM(ri.booked_count)::int AS total_booked,
-        ROUND(SUM(ri.booked_count)::numeric * 100.0 / NULLIF(SUM(ri.total_allotment), 0), 2) AS occupancy_pct
-      FROM hotels h
-      JOIN room_types rt ON rt.hotel_id = h.id
-      JOIN room_inventory ri ON ri.room_type_id = rt.id
-      WHERE h.partner_id = ${partnerId}::bigint
-        ${hotelFilter}
-      GROUP BY h.id, h.code, h.name, DATE_TRUNC('month', ri.stay_date)::date
-      ORDER BY stay_month DESC, occupancy_pct DESC, h.code ASC
+        mc.stay_month,
+        mc.open_room_nights,
+        COALESCE(mr.booked_room_nights, 0)::int AS booked_room_nights,
+        COALESCE(mr.room_revenue, 0) AS room_revenue,
+        COALESCE(ROUND(mr.room_revenue / NULLIF(mr.booked_room_nights, 0), 0), 0) AS adr,
+        COALESCE(ROUND(mr.room_revenue / NULLIF(mc.open_room_nights, 0), 0), 0) AS revpar
+      FROM monthly_capacity mc
+      JOIN hotels h ON h.id = mc.hotel_id
+      LEFT JOIN monthly_revenue mr
+        ON mr.hotel_id = mc.hotel_id
+       AND mr.stay_month = mc.stay_month
+      ORDER BY mc.stay_month DESC, revpar DESC, h.code ASC
     `,
-    prisma.$queryRaw<UnreviewedBookingRow[]>`
+    prisma.$queryRaw<ReviewDistributionRow[]>`
       SELECT
         h.id AS hotel_id,
         h.code AS hotel_code,
         h.name AS hotel_name,
-        b.id AS booking_id,
-        b.booking_code,
-        b.check_out_date
-      FROM bookings b
-      JOIN hotels h ON h.id = b.hotel_id
-      LEFT JOIN reviews r ON r.booking_id = b.id
+        COUNT(r.id)::int AS review_count,
+        COALESCE(ROUND(AVG(r.rating), 2), 0.00) AS avg_rating,
+        COUNT(r.id) FILTER (WHERE r.rating = 5)::int AS star_5,
+        COUNT(r.id) FILTER (WHERE r.rating = 4)::int AS star_4,
+        COUNT(r.id) FILTER (WHERE r.rating = 3)::int AS star_3,
+        COUNT(r.id) FILTER (WHERE r.rating = 2)::int AS star_2,
+        COUNT(r.id) FILTER (WHERE r.rating = 1)::int AS star_1,
+        COALESCE(
+          ROUND(COUNT(r.id) FILTER (WHERE r.rating >= 4)::numeric * 100.0 / NULLIF(COUNT(r.id), 0), 1),
+          0.0
+        ) AS positive_rate_pct
+      FROM hotels h
+      LEFT JOIN reviews r ON r.hotel_id = h.id
       WHERE h.partner_id = ${partnerId}::bigint
         ${hotelFilter}
-        AND b.status = 'COMPLETED'
-        AND r.id IS NULL
-      ORDER BY h.code ASC, b.check_out_date DESC, b.id DESC
+      GROUP BY h.id, h.code, h.name
+      ORDER BY avg_rating DESC, review_count DESC, h.code ASC
     `,
   ]);
 
@@ -369,22 +411,29 @@ export async function getPartnerOverviewReport(
       cancelledOrders: Number(row.cancelled_orders),
       cancelRatePct: row.cancel_rate_pct !== null ? Number(row.cancel_rate_pct) : 0,
     })),
-    monthlyOccupancy: monthlyRows.map((row) => ({
+    monthlyAdrRevpar: adrRevparRows.map((row) => ({
       hotelId: row.hotel_id.toString(),
       hotelCode: row.hotel_code,
       hotelName: row.hotel_name,
       stayMonth: row.stay_month.toISOString().slice(0, 10),
-      totalAllotment: Number(row.total_allotment),
-      totalBooked: Number(row.total_booked),
-      occupancyPct: row.occupancy_pct !== null ? Number(row.occupancy_pct) : 0,
+      openRoomNights: Number(row.open_room_nights),
+      bookedRoomNights: Number(row.booked_room_nights),
+      roomRevenue: Number(row.room_revenue),
+      adr: Number(row.adr),
+      revpar: Number(row.revpar),
     })),
-    unreviewedCompletedBookings: unreviewedRows.map((row) => ({
+    reviewDistribution: reviewDistRows.map((row) => ({
       hotelId: row.hotel_id.toString(),
       hotelCode: row.hotel_code,
       hotelName: row.hotel_name,
-      bookingId: row.booking_id.toString(),
-      bookingCode: row.booking_code,
-      checkOutDate: row.check_out_date.toISOString().slice(0, 10),
+      reviewCount: Number(row.review_count),
+      avgRating: Number(row.avg_rating),
+      star5: Number(row.star_5),
+      star4: Number(row.star_4),
+      star3: Number(row.star_3),
+      star2: Number(row.star_2),
+      star1: Number(row.star_1),
+      positiveRatePct: Number(row.positive_rate_pct),
     })),
   };
 }
@@ -461,4 +510,402 @@ export async function listAdminAuditLogs(query: AdminAuditLogsQuery) {
       createdAt: row.created_at.toISOString(),
     })),
   };
+}
+
+interface AdminRankingRow {
+  hotel_id: bigint;
+  hotel_code: string;
+  hotel_name: string;
+  province_name: string;
+  completed_room_nights: number;
+  city_rank: number;
+}
+
+interface AdminAboveAvgPriceRow {
+  hotel_id: bigint;
+  hotel_code: string;
+  hotel_name: string;
+  province_name: string;
+  hotel_avg_base_price: Prisma.Decimal | number | string;
+  province_avg_base_price: Prisma.Decimal | number | string;
+  diff_amount: Prisma.Decimal | number | string;
+}
+
+interface AdminDormantHotelRow {
+  hotel_id: bigint;
+  hotel_code: string;
+  hotel_name: string;
+  star_rating: number;
+  partner_name: string;
+  is_active: boolean;
+}
+
+interface AdminMismatchRow {
+  booking_id: bigint;
+  booking_code: string;
+  status: string;
+  total_amount: Prisma.Decimal | number | string;
+  sum_night_rates: Prisma.Decimal | number | string;
+  diff_amount: Prisma.Decimal | number | string;
+}
+
+interface AdminBookingFinanceRow {
+  booking_code: string;
+  status: string;
+  total_amount: Prisma.Decimal | number | string;
+  check_in_date: Date;
+  check_out_date: Date;
+  customer_name: string;
+  hotel_name: string;
+  room_type_name: string;
+  room_count: number;
+  night_rates: Prisma.JsonValue;
+  total_charged: Prisma.Decimal | number | string;
+  total_refunded: Prisma.Decimal | number | string;
+}
+
+interface AdminUserRow {
+  id: bigint;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  role: string;
+  is_active: boolean;
+  created_at: Date;
+  total_bookings: number;
+  total_spent: Prisma.Decimal | number | string;
+  total_hotels: number;
+  active_hotels: number;
+}
+
+/** Returns platform-wide admin analytics (`Q06`, `Q07`, `Q12`, `Q18`). */
+export async function getAdminAnalyticsOverview() {
+  const [rankingRows, priceRows, dormantRows, mismatchRows] = await Promise.all([
+    prisma.$queryRaw<AdminRankingRow[]>`
+      WITH RECURSIVE loc_province AS (
+        SELECT id, parent_id, name, id AS root_province_id, name AS province_name
+        FROM locations
+        WHERE level = 'PROVINCE'
+        UNION ALL
+        SELECT c.id, c.parent_id, c.name, lp.root_province_id, lp.province_name
+        FROM locations c
+        JOIN loc_province lp ON c.parent_id = lp.id
+      ),
+      hotel_room_nights AS (
+        SELECT
+          h.id AS hotel_id,
+          lp.province_name,
+          h.code AS hotel_code,
+          h.name AS hotel_name,
+          COALESCE(SUM(bnr.quantity) FILTER (WHERE b.status = 'COMPLETED'), 0)::int AS completed_room_nights
+        FROM hotels h
+        JOIN loc_province lp ON lp.id = h.location_id
+        LEFT JOIN bookings b ON b.hotel_id = h.id
+        LEFT JOIN booking_night_rates bnr ON bnr.booking_id = b.id
+        WHERE h.approval_status = 'APPROVED'
+        GROUP BY lp.province_name, h.id, h.code, h.name
+      )
+      SELECT
+        hotel_id,
+        hotel_code,
+        hotel_name,
+        province_name,
+        completed_room_nights,
+        DENSE_RANK() OVER (PARTITION BY province_name ORDER BY completed_room_nights DESC)::int AS city_rank
+      FROM hotel_room_nights
+      ORDER BY province_name ASC, city_rank ASC, hotel_code ASC
+    `,
+    prisma.$queryRaw<AdminAboveAvgPriceRow[]>`
+      WITH RECURSIVE loc_province AS (
+        SELECT id, parent_id, id AS province_id, name AS province_name
+        FROM locations
+        WHERE level = 'PROVINCE'
+        UNION ALL
+        SELECT c.id, c.parent_id, lp.province_id, lp.province_name
+        FROM locations c
+        JOIN loc_province lp ON c.parent_id = lp.id
+      ),
+      hotel_prices AS (
+        SELECT
+          h.id AS hotel_id,
+          h.code AS hotel_code,
+          h.name AS hotel_name,
+          lp.province_id,
+          lp.province_name,
+          ROUND(AVG(rt.base_price), 0) AS hotel_avg_base_price,
+          ROUND(AVG(AVG(rt.base_price)) OVER (PARTITION BY lp.province_id), 0) AS province_avg_base_price
+        FROM hotels h
+        JOIN loc_province lp ON lp.id = h.location_id
+        JOIN room_types rt ON rt.hotel_id = h.id
+        WHERE h.approval_status = 'APPROVED'
+          AND h.is_active = TRUE
+          AND rt.is_active = TRUE
+        GROUP BY h.id, h.code, h.name, lp.province_id, lp.province_name
+      )
+      SELECT
+        hotel_id,
+        hotel_code,
+        hotel_name,
+        province_name,
+        hotel_avg_base_price,
+        province_avg_base_price,
+        (hotel_avg_base_price - province_avg_base_price) AS diff_amount
+      FROM hotel_prices
+      WHERE hotel_avg_base_price > province_avg_base_price
+      ORDER BY diff_amount DESC, hotel_code ASC
+    `,
+    prisma.$queryRaw<AdminDormantHotelRow[]>`
+      SELECT
+        h.id AS hotel_id,
+        h.code AS hotel_code,
+        h.name AS hotel_name,
+        h.star_rating::int AS star_rating,
+        u.full_name AS partner_name,
+        h.is_active
+      FROM hotels h
+      JOIN users u ON u.id = h.partner_id
+      WHERE h.approval_status = 'APPROVED'
+        AND h.is_active = TRUE
+        AND NOT EXISTS (
+          SELECT 1
+          FROM bookings b
+          WHERE b.hotel_id = h.id
+            AND b.created_at >= NOW() - INTERVAL '30 days'
+            AND b.status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED')
+        )
+      ORDER BY h.code ASC
+    `,
+    prisma.$queryRaw<AdminMismatchRow[]>`
+      SELECT
+        b.id AS booking_id,
+        b.booking_code,
+        b.status,
+        b.total_amount,
+        COALESCE(SUM(bnr.quantity * bnr.nightly_price_snapshot), 0) AS sum_night_rates,
+        (b.total_amount - COALESCE(SUM(bnr.quantity * bnr.nightly_price_snapshot), 0)) AS diff_amount
+      FROM bookings b
+      LEFT JOIN booking_night_rates bnr ON bnr.booking_id = b.id
+      GROUP BY b.id, b.booking_code, b.status, b.total_amount
+      HAVING b.total_amount <> COALESCE(SUM(bnr.quantity * bnr.nightly_price_snapshot), 0)
+      ORDER BY ABS(b.total_amount - COALESCE(SUM(bnr.quantity * bnr.nightly_price_snapshot), 0)) DESC, b.id DESC
+    `,
+  ]);
+
+  return {
+    rankings: rankingRows.map((r) => ({
+      hotelId: r.hotel_id.toString(),
+      hotelCode: r.hotel_code,
+      hotelName: r.hotel_name,
+      provinceName: r.province_name,
+      completedRoomNights: Number(r.completed_room_nights),
+      cityRank: Number(r.city_rank),
+    })),
+    aboveAveragePricing: priceRows.map((r) => ({
+      hotelId: r.hotel_id.toString(),
+      hotelCode: r.hotel_code,
+      hotelName: r.hotel_name,
+      provinceName: r.province_name,
+      hotelAvgBasePrice: Number(r.hotel_avg_base_price),
+      provinceAvgBasePrice: Number(r.province_avg_base_price),
+      diffAmount: Number(r.diff_amount),
+    })),
+    dormantHotels: dormantRows.map((r) => ({
+      hotelId: r.hotel_id.toString(),
+      hotelCode: r.hotel_code,
+      hotelName: r.hotel_name,
+      starRating: Number(r.star_rating),
+      partnerName: r.partner_name,
+      isActive: Boolean(r.is_active),
+    })),
+    amountMismatches: mismatchRows.map((r) => ({
+      bookingId: r.booking_id.toString(),
+      bookingCode: r.booking_code,
+      status: r.status,
+      totalAmount: Number(r.total_amount),
+      sumNightRates: Number(r.sum_night_rates),
+      diffAmount: Number(r.diff_amount),
+    })),
+  };
+}
+
+/** Returns financial night-rate snapshot & charge/refund breakdown for a booking (`Q03`). */
+export async function getAdminBookingFinance(bookingCode: string) {
+  const code = bookingCode.trim().toUpperCase();
+  const rows = await prisma.$queryRaw<AdminBookingFinanceRow[]>`
+    WITH pay_summary AS (
+      SELECT
+        p.booking_id,
+        COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'SUCCESS' AND p.payment_type = 'CHARGE'), 0) AS total_charged,
+        COALESCE(SUM(p.amount) FILTER (WHERE p.status = 'SUCCESS' AND p.payment_type = 'REFUND'), 0) AS total_refunded
+      FROM payments p
+      GROUP BY p.booking_id
+    ),
+    item_counts AS (
+      SELECT
+        bi.booking_id,
+        bi.room_type_id,
+        COUNT(*)::int AS room_count
+      FROM booking_items bi
+      GROUP BY bi.booking_id, bi.room_type_id
+    )
+    SELECT
+      b.booking_code,
+      b.status,
+      b.total_amount,
+      b.check_in_date,
+      b.check_out_date,
+      u.full_name AS customer_name,
+      h.name AS hotel_name,
+      rt.name AS room_type_name,
+      ic.room_count,
+      JSONB_AGG(
+        JSONB_BUILD_OBJECT('stay_date', bnr.stay_date, 'qty', bnr.quantity, 'price', bnr.nightly_price_snapshot)
+        ORDER BY bnr.stay_date ASC
+      ) AS night_rates,
+      COALESCE(ps.total_charged, 0) AS total_charged,
+      COALESCE(ps.total_refunded, 0) AS total_refunded
+    FROM bookings b
+    JOIN users u ON u.id = b.customer_id
+    JOIN hotels h ON h.id = b.hotel_id
+    JOIN item_counts ic ON ic.booking_id = b.id
+    JOIN room_types rt ON rt.id = ic.room_type_id
+    LEFT JOIN booking_night_rates bnr ON bnr.booking_id = b.id AND bnr.room_type_id = ic.room_type_id
+    LEFT JOIN pay_summary ps ON ps.booking_id = b.id
+    WHERE UPPER(b.booking_code) = ${code}
+    GROUP BY b.id, b.booking_code, b.status, b.total_amount, b.check_in_date, b.check_out_date, u.full_name, h.name, rt.name, ic.room_count, ps.total_charged, ps.total_refunded
+  `;
+
+  if (rows.length === 0) {
+    throw new AppError(404, 'BOOKING_NOT_FOUND', `Không tìm thấy đơn đặt phòng ${code}`);
+  }
+
+  const head = rows[0]!;
+  return {
+    bookingCode: head.booking_code,
+    status: head.status,
+    totalAmount: Number(head.total_amount),
+    checkInDate: head.check_in_date.toISOString().slice(0, 10),
+    checkOutDate: head.check_out_date.toISOString().slice(0, 10),
+    customerName: head.customer_name,
+    hotelName: head.hotel_name,
+    totalCharged: Number(head.total_charged),
+    totalRefunded: Number(head.total_refunded),
+    items: rows.map((r) => ({
+      roomTypeName: r.room_type_name,
+      roomCount: Number(r.room_count),
+      nightRates: Array.isArray(r.night_rates) ? r.night_rates : [],
+    })),
+  };
+}
+
+/** Lists platform users with booking/hotel activity stats for ADMIN (`Q15`). */
+export async function listAdminUsers(query: AdminUsersQuery) {
+  const roleFilter = query.role !== undefined ? Prisma.sql`AND u.role = ${query.role}` : Prisma.empty;
+  const activeFilter =
+    query.isActive !== undefined ? Prisma.sql`AND u.is_active = ${query.isActive}` : Prisma.empty;
+  const searchPattern = query.q ? `%${query.q.toLowerCase()}%` : null;
+  const searchFilter = searchPattern
+    ? Prisma.sql`AND (LOWER(u.email) LIKE ${searchPattern} OR LOWER(u.full_name) LIKE ${searchPattern})`
+    : Prisma.empty;
+
+  const rows = await prisma.$queryRaw<AdminUserRow[]>`
+    WITH customer_stats AS (
+      SELECT
+        b.customer_id AS user_id,
+        COUNT(b.id) FILTER (WHERE b.status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED'))::int AS total_bookings,
+        COALESCE(SUM(b.total_amount) FILTER (WHERE b.status IN ('CONFIRMED', 'CHECKED_IN', 'COMPLETED')), 0) AS total_spent
+      FROM bookings b
+      GROUP BY b.customer_id
+    ),
+    partner_stats AS (
+      SELECT
+        h.partner_id AS user_id,
+        COUNT(DISTINCT h.id)::int AS total_hotels,
+        COUNT(DISTINCT h.id) FILTER (WHERE h.approval_status = 'APPROVED' AND h.is_active = TRUE)::int AS active_hotels
+      FROM hotels h
+      GROUP BY h.partner_id
+    )
+    SELECT
+      u.id,
+      u.email,
+      u.full_name,
+      u.phone,
+      u.role,
+      u.is_active,
+      u.created_at,
+      COALESCE(cs.total_bookings, 0)::int AS total_bookings,
+      COALESCE(cs.total_spent, 0) AS total_spent,
+      COALESCE(ps.total_hotels, 0)::int AS total_hotels,
+      COALESCE(ps.active_hotels, 0)::int AS active_hotels
+    FROM users u
+    LEFT JOIN customer_stats cs ON cs.user_id = u.id
+    LEFT JOIN partner_stats ps ON ps.user_id = u.id
+    WHERE 1 = 1
+      ${roleFilter}
+      ${activeFilter}
+      ${searchFilter}
+    ORDER BY u.role ASC, u.is_active DESC, u.created_at DESC
+  `;
+
+  return {
+    items: rows.map((u) => ({
+      id: u.id.toString(),
+      email: u.email,
+      fullName: u.full_name,
+      phone: u.phone,
+      role: u.role,
+      isActive: Boolean(u.is_active),
+      createdAt: u.created_at.toISOString(),
+      totalBookings: Number(u.total_bookings),
+      totalSpent: Number(u.total_spent),
+      totalHotels: Number(u.total_hotels),
+      activeHotels: Number(u.active_hotels),
+    })),
+  };
+}
+
+/** Locks or unlocks a user account for ADMIN (prevents self-lock) and writes an audit log entry. */
+export async function updateAdminUserStatus(
+  adminId: bigint,
+  targetUserId: bigint,
+  isActive: boolean,
+) {
+  if (adminId === targetUserId && !isActive) {
+    throw new AppError(403, 'CANNOT_LOCK_SELF', 'Không thể tự khóa tài khoản quản trị đang đăng nhập');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.users.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, full_name: true, role: true, is_active: true },
+    });
+    if (!existing) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản người dùng');
+    }
+
+    const updated = await tx.users.update({
+      where: { id: targetUserId },
+      data: { is_active: isActive },
+      select: { id: true, email: true, full_name: true, role: true, is_active: true },
+    });
+
+    await tx.audit_logs.create({
+      data: {
+        actor_id: adminId,
+        action: isActive ? 'USER_UNLOCK' : 'USER_LOCK',
+        entity_type: 'USER',
+        entity_id: targetUserId.toString(),
+        old_data: { is_active: existing.is_active, email: existing.email },
+        new_data: { is_active: updated.is_active, email: updated.email },
+      },
+    });
+
+    return {
+      id: updated.id.toString(),
+      email: updated.email,
+      fullName: updated.full_name,
+      role: updated.role,
+      isActive: updated.is_active,
+    };
+  });
 }

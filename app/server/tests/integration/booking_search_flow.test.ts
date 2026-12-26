@@ -797,8 +797,8 @@ describe('Task 4 Integration: Search (Q01+Q04+Q11+Redis), 5 SP Bookings, Reviews
       .set('Authorization', `Bearer ${partnerAToken}`);
     expect(overviewRes.status).toBe(200);
     expect(overviewRes.body.cancellationStats.length).toBeGreaterThanOrEqual(1);
-    expect(overviewRes.body.monthlyOccupancy.length).toBeGreaterThanOrEqual(1);
-    expect(Array.isArray(overviewRes.body.unreviewedCompletedBookings)).toBe(true);
+    expect(overviewRes.body.monthlyAdrRevpar.length).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(overviewRes.body.reviewDistribution)).toBe(true);
 
     // BR01: Partner B querying Partner A's hotelId in reports gets 403
     const forbiddenReport = await request(app)

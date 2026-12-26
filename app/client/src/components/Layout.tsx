@@ -14,6 +14,7 @@ import {
   Search,
   ShieldCheck,
   UserCircle2,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -38,6 +39,8 @@ const ROLE_NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { to: '/partner/reports', label: 'Báo cáo', Icon: BarChart3 },
   ],
   ADMIN: [
+    { to: '/admin/analytics', label: 'Thống kê & Đối soát', Icon: BarChart3 },
+    { to: '/admin/users', label: 'Người dùng', Icon: Users },
     { to: '/admin/hotels', label: 'Duyệt khách sạn', Icon: ShieldCheck },
     { to: '/admin/catalog', label: 'Danh mục', Icon: FolderTree },
     { to: '/admin/audit-logs', label: 'Nhật ký hoạt động', Icon: ClipboardList },

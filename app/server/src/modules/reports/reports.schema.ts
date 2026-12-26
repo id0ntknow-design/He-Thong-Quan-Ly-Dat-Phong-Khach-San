@@ -58,6 +58,20 @@ export const adminAuditLogsQuerySchema = z
     },
   );
 
+/** Validates `GET /api/v1/admin/users` query params (`Q15`). */
+export const adminUsersQuerySchema = z.object({
+  role: z.enum(['CUSTOMER', 'PARTNER', 'ADMIN']).optional(),
+  isActive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  q: z.string().trim().min(1).max(120).optional(),
+});
+
+/** Validates `PATCH /api/v1/admin/users/:id/status` body. */
+export const adminUpdateUserStatusSchema = z.object({
+  isActive: z.boolean(),
+});
+
 export type PartnerOccupancyQuery = z.infer<typeof partnerOccupancyQuerySchema>;
 export type PartnerHotelReportQuery = z.infer<typeof partnerHotelReportQuerySchema>;
 export type AdminAuditLogsQuery = z.infer<typeof adminAuditLogsQuerySchema>;
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+export type AdminUpdateUserStatusBody = z.infer<typeof adminUpdateUserStatusSchema>;

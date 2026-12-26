@@ -1,32 +1,32 @@
 .stay-search {
-  --stay-ink: #0f172a;
-  --stay-muted: #475569;
-  --stay-line: #e2e8f0;
-  --stay-gold: #ca8a04;
-  --stay-gold-hover: #a16207;
-  --stay-blue: #1e3a8a;
-  --stay-blue-hover: #172e6e;
+  --stay-ink: #03121a;
+  --stay-muted: #687176;
+  --stay-line: #dadfe3;
+  --stay-gold: #ff5e1f;
+  --stay-gold-hover: #e04d12;
+  --stay-blue: #0194f3;
+  --stay-blue-hover: #007ce8;
   color: var(--stay-ink);
 }
 
 .stay-search :is(a, button, summary, input, select):focus-visible {
   outline: 2px solid var(--stay-blue);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .stay-hero {
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 24rem;
-  padding: clamp(2rem, 5.5vw, 4.5rem) clamp(1.5rem, 5vw, 4rem) 6rem;
-  border-radius: 1.75rem;
+  min-height: 22rem;
+  padding: clamp(2rem, 5vw, 3.75rem) clamp(1.5rem, 5vw, 3.5rem) 5.75rem;
+  border-radius: 1.25rem;
   color: #ffffff;
   overflow: hidden;
   background:
-    linear-gradient(105deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 58, 138, 0.72) 52%, rgba(15, 23, 42, 0.28) 100%),
-    #0f172a url('/search-lake.webp') center 52% / cover;
-  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.18);
+    linear-gradient(110deg, rgba(1, 148, 243, 0.92) 0%, rgba(7, 112, 205, 0.82) 55%, rgba(7, 62, 104, 0.72) 100%),
+    #0194f3 url('/search-lake.webp') center 52% / cover;
+  box-shadow: 0 16px 36px rgba(1, 148, 243, 0.22);
 }
 
 .stay-hero-inner {
@@ -90,13 +90,12 @@
 
 .stay-form {
   position: relative;
-  margin: -3.75rem clamp(.75rem, 3vw, 2.25rem) 0;
+  margin: -3.5rem clamp(.75rem, 3vw, 2rem) 0;
   padding: clamp(1rem, 2.2vw, 1.5rem);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 1.35rem;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
+  border: 1px solid #dadfe3;
+  border-radius: 1rem;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(3, 18, 26, 0.12);
 }
 
 .stay-fields {
@@ -168,7 +167,7 @@
 .stay-submit {
   background: var(--stay-gold);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgba(202, 138, 4, 0.28);
+  box-shadow: 0 6px 16px rgba(255, 94, 31, 0.32);
 }
 
 .stay-submit:hover { background: var(--stay-gold-hover); }

@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DT07 · Báo cáo tiến độ 80% — Hệ thống Đặt phòng Khách sạn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-0: #060913;
+      --bg-1: #0b1120;
+      --surface: rgba(15, 23, 42, 0.78);
+      --surface-strong: rgba(18, 28, 51, 0.94);
+      --border: rgba(56, 189, 248, 0.18);
+      --border-soft: rgba(148, 163, 184, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-0);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient tech backdrop */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(56, 189, 248, 0.14), transparent 42%),
+        radial-gradient(circle at 86% 80%, rgba(129, 140, 248, 0.14), transparent 44%),
+        linear-gradient(180deg, #060913 0%, #090f1e 100%);
+      z-index: 0;
+    }
+    .grid-overlay {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at center, black 45%, transparent 92%);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Viewport stage */
+    .stage {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 24px 68px;
+    }
+
+    .deck {
+      position: relative;
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      max-height: calc(100vh - 96px);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 40px 48px 32px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      opacity: 0;
+      transform: translateY(10px) scale(0.992);
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      overflow: hidden;
+    }
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    /* Top header inside slide */
+    .slide-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+    .eyebrow .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+    .slide-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    h1 {
+      font-size: clamp(30px, 3.6vw, 48px);
+      font-weight: 800;
+      line-height: 1.14;
+      letter-spacing: -0.025em;
+      background: linear-gradient(135deg, #f8fafc 20%, #bae6fd 65%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    h2 {
+      font-size: clamp(22px, 2.4vw, 31px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f8fafc;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* Layout helpers */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .grid-asym { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; }
+
+    .card {
+      background: var(--surface-strong);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card.accent-cyan { border-color: rgba(56, 189, 248, 0.32); }
+    .card.accent-indigo { border-color: rgba(129, 140, 248, 0.32); }
+    .card.accent-emerald { border-color: rgba(52, 211, 153, 0.32); }
+    .card.accent-amber { border-color: rgba(251, 191, 36, 0.32); }
+
+    .card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+    .badge.cyan { background: rgba(56, 189, 248, 0.14); color: var(--cyan); }
+    .badge.indigo { background: rgba(129, 140, 248, 0.16); color: var(--indigo); }
+    .badge.emerald { background: rgba(52, 211, 153, 0.15); color: var(--emerald); }
+    .badge.amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+    .badge.rose { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+
+    ul.clean {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    ul.clean li {
+      position: relative;
+      padding-left: 16px;
+    }
+    ul.clean li::before {
+      content: '›';
+      position: absolute;
+      left: 0;
+      color: var(--cyan);
+      font-weight: 700;
+    }
+
+    code, .mono {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      color: #7dd3fc;
+      background: rgba(15, 23, 42, 0.9);
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(56, 189, 248, 0.16);
+    }
+
+    pre.code-block {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e2e8f0;
+      background: #050811;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+      overflow: hidden;
+      white-space: pre-wrap;
+    }
+
+    /* Metric stat box */
+    .stat-num {
+      font-family: var(--font-mono);
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: #f8fafc;
+    }
+    .stat-num.cyan { color: var(--cyan); }
+    .stat-num.emerald { color: var(--emerald); }
+    .stat-num.indigo { color: var(--indigo); }
+    .stat-num.amber { color: var(--amber); }
+    .stat-label { font-size: 12.5px; color: var(--muted); }
+
+    /* Tables */
+    table.tech {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    table.tech th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--cyan);
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(15, 23, 42, 0.65);
+    }
+    table.tech td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-soft);
+      color: #cbd5e1;
+      vertical-align: top;
+    }
+    table.tech tr:last-child td { border-bottom: none; }
+    .num-right { text-align: right; font-family: var(--font-mono); }
+
+    /* Cover hero specifics */
+    .cover-wrap {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .ring-card {
+      background: radial-gradient(circle at top, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      border-radius: 18px;
+      padding: 26px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+    .progress-ring {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      background: conic-gradient(var(--cyan) 0deg 288deg, rgba(148, 163, 184, 0.16) 288deg 360deg);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.22);
+    }
+    .progress-ring::after {
+      content: '';
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      background: #0b1222;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    .progress-ring span {
+      position: relative;
+      z-index: 1;
+      font-family: var(--font-mono);
+      font-size: 34px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    /* Progress bar */
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--cyan), var(--indigo));
+    }
+    .bar-fill.emerald { background: linear-gradient(90deg, #10b981, #34d399); }
+    .bar-fill.amber { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+
+    /* Architecture pipeline */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+    .arch-node {
+      position: relative;
+      background: var(--surface-strong);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 14px;
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .arch-step {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    /* Bottom controls */
+    .controls {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      background: rgba(11, 17, 32, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .ctrl-btn {
+      background: rgba(30, 41, 59, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .ctrl-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .ctrl-btn:disabled { opacity: 0.4; cursor: default; }
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 6px;
+    }
+    .dot-btn {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(148, 163, 184, 0.32);
+      cursor: pointer;
+      transition: width 0.2s, background 0.2s;
+    }
+    .dot-btn.active {
+      width: 22px;
+      background: var(--cyan);
+    }
+    .counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 48px;
+      text-align: center;
+    }
+
+    /* Print / Export PDF */
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      html, body { background: #060913 !important; overflow: visible; height: auto; }
+      .backdrop, .grid-overlay, .controls { display: none !important; }
+      .stage { display: block; padding: 0; height: auto; }
+      .deck { max-width: none; max-height: none; aspect-ratio: auto; }
+      .slide {
+        position: relative !important;
+        opacity: 1 !important;
+        transform: none !important;
+        pointer-events: auto !important;
+        width: 1280px;
+        height: 720px;
+        border-radius: 0;
+        page-break-after: always;
+        break-after: page;
+        background: #0b1120 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop"></div>
+  <div class="grid-overlay"></div>
+
+  <main class="stage">
+    <div class="deck" id="deck">
+
+      <!-- SLIDE 1: COVER -->
+      <section class="slide active" data-title="Trang bìa">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> Đồ án Cơ sở dữ liệu · Mã đề tài DT07</span>
+          <span class="slide-tag">21/12/2026 · Báo cáo tiến độ 80%</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="cover-wrap">
+            <div>
+              <h1>Hệ thống Quản lý Đặt phòng Khách sạn Trực tuyến</h1>
+              <p class="subtitle" style="margin-top: 14px; font-size: 16px;">
+                Thiết kế CSDL 16 bảng chuẩn 3NF trên PostgreSQL 18, chống đặt trùng 2 lớp
+                (<code>FOR UPDATE</code> + <code>EXCLUDE USING GiST</code>), đồng bộ cache tìm kiếm
+                với Redis 7 và API backend TypeScript/Prisma.
+              </p>
+              <div class="pill-row">
+                <span class="badge cyan">PostgreSQL 18 + btree_gist</span>
+                <span class="badge indigo">Redis 7 Cache-Aside</span>
+                <span class="badge emerald">Express 5 + Prisma 6</span>
+                <span class="badge cyan">React 19 + Vite (Web Demo)</span>
+                <span class="badge">Docker Compose</span>
+              </div>
+              <div class="grid-3" style="margin-top: 22px;">
+                <div class="card" style="padding: 12px 14px;">
+                  <span class="stat-label">Quy mô nhóm</span>
+                  <strong style="font-size: 14px;">05 thành viên</strong>
+                </div>
+                <div class="card" style="padding: 12px 14px;">
+                  <span class="stat-label">Tác nhân hệ thống</span>
+                  <strong style="font-size: 14px;">Admin · Partner · Customer</strong>
+                </div>
+                <div class="card" style="padding: 12px 14px;">
+                  <span class="stat-label">Trạng thái repo</span>
+                  <strong style="font-size: 14px; color: var(--emerald);">DB + Backend sẵn sàng</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="ring-card">
+              <div class="progress-ring"><span>80%</span></div>
+              <div>
+                <div style="font-weight: 700; font-size: 16px;">Mốc hoàn thành hiện tại</div>
+                <p class="subtitle" style="font-size: 12.5px; margin-top: 4px;">
+                  Hoàn thiện lõi CSDL, Backend API, Web UI demo 3 vai trò &amp; Benchmark &ge; 100k dòng
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>He-Thong-Quan-Ly-Dat-Phong-Khach-San</span>
+          <span>Phím ← / → để chuyển slide · F toàn màn hình · Ctrl+P xuất PDF</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 2: PROGRESS 80% vs 20% -->
+      <section class="slide" data-title="Tổng quan tiến độ 80%">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 01 · Tiến độ thực hiện</span>
+          <span class="slide-tag">80% Hoàn thành · 20% Còn lại</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Đánh giá khối lượng công việc đã đạt</h2>
+            <p class="subtitle">Toàn bộ lõi CSDL, quy tắc nghiệp vụ, API và kiểm thử tải đã hoàn thành và kiểm chứng.</p>
+          </div>
+
+          <div class="grid-asym">
+            <div class="card accent-emerald">
+              <div class="card-title">
+                <span>Đã hoàn thành (80%)</span>
+                <span class="badge emerald">Verified</span>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 4px;">
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
+                    <span>Thiết kế &amp; Triển khai PostgreSQL 18 (16 bảng, 3 migrations)</span>
+                    <span class="mono">100%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill emerald" style="width: 100%;"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
+                    <span>Backend API Express/Prisma + Redis + OpenAPI/Swagger</span>
+                    <span class="mono">100%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill emerald" style="width: 100%;"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
+                    <span>Kiểm thử tự động (29 Unit + 20 DB T01–T18) &amp; Benchmark 100k</span>
+                    <span class="mono">100%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill emerald" style="width: 100%;"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:5px;">
+                    <span>Web Client React 19 + Vite (<code>app/client</code> sẵn sàng Live Demo)</span>
+                    <span class="mono">85%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width: 85%;"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card accent-amber">
+              <div class="card-title">
+                <span>Phần việc còn lại (20%)</span>
+                <span class="badge amber">Roadmap</span>
+              </div>
+              <ul class="clean" style="margin-top: 4px;">
+                <li><strong>Kiểm thử E2E trên DB sạch:</strong> Chạy lại toàn bộ integration suite với Redis 7 và PostgreSQL 18 mới khởi tạo từ Docker Compose.</li>
+                <li><strong>Tinh chỉnh UI/UX &amp; Edge cases:</strong> Hoàn thiện trải nghiệm 3 vai trò (<code>CUSTOMER</code>, <code>PARTNER</code>, <code>ADMIN</code>) qua kiểm thử thủ công &amp; k6 tải.</li>
+                <li><strong>Đóng gói báo cáo cuối kỳ:</strong> Tổng hợp quyển báo cáo Word/PDF kèm ảnh chụp kết quả demo thực tế.</li>
+              </ul>
+              <div style="margin-top: auto; padding-top: 8px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--amber); margin-bottom:5px;">
+                  <span>Frontend &amp; Tích hợp cuối</span>
+                  <span class="mono">0% → 20%</span>
+                </div>
+                <div class="bar-track"><div class="bar-fill amber" style="width: 20%;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>DT07 · Tiến độ 80%</span>
+          <span>Slide 2 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 3: PROBLEM & SCOPE -->
+      <section class="slide" data-title="Bài toán & Phạm vi">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 02 · Bài toán &amp; Phạm vi</span>
+          <span class="slide-tag">3 Tác nhân · 3 Nguyên tắc khóa</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Bài toán cốt lõi &amp; Nguyên tắc vận hành</h2>
+            <p class="subtitle">Giải quyết tranh chấp đồng thời trên quỹ phòng và tính nhất quán giữa dữ liệu tìm kiếm với trạng thái đặt phòng.</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card accent-cyan">
+              <div class="card-title">
+                <span>2 Vấn đề kỹ thuật trọng tâm</span>
+                <span class="badge cyan">DT07 Core</span>
+              </div>
+              <ul class="clean">
+                <li><strong>Chống Overbooking &amp; Trùng lịch phòng:</strong> Khi hai khách đặt phòng cuối cùng lúc hoặc đối tác gán phòng check-in, CSDL phải đảm bảo không vượt <code>total_allotment</code> và không trùng khoảng ngày lưu trú.</li>
+                <li><strong>Chống Stale Search Cache:</strong> Khi phòng cuối được giữ (<code>HOLD</code>) hoặc hủy (<code>CANCELLED</code>), kết quả tìm kiếm phải phản ánh ngay lập tức (BR14).</li>
+              </ul>
+            </div>
+
+            <div class="card accent-indigo">
+              <div class="card-title">
+                <span>3 Nguyên tắc khóa phạm vi đơn đặt</span>
+                <span class="badge indigo">Scope Lock</span>
+              </div>
+              <ul class="clean">
+                <li><strong>All-or-nothing (BR05):</strong> Đơn hỗ trợ nhiều phòng &amp; nhiều loại phòng trong <em>cùng 1 khách sạn</em>; thiếu dù 1 đêm thì rollback toàn bộ giao dịch.</li>
+                <li><strong>Check-in / Check-out đồng thời (BR11–BR12):</strong> Gán phòng vật lý cho toàn bộ <code>booking_items</code> cùng lúc; hoàn thành toàn bộ đơn khi trả phòng.</li>
+                <li><strong>Chỉ hủy toàn bộ đơn (BR10):</strong> Không hủy lẻ từng dòng phòng, hoàn tiền theo snapshot chính sách đã chốt.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-title"><span>A01 · Quản trị viên (ADMIN)</span><span class="badge">UC03, UC05, UC17</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Duyệt/khóa khách sạn, quản lý cây địa điểm &amp; tiện ích dùng chung, tra cứu nhật ký <code>audit_logs</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>A02 · Đối tác (PARTNER)</span><span class="badge">UC04–07, UC13–16</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Quản lý khách sạn/hạng phòng/phòng vật lý, mở-đóng quỹ phòng &amp; giá theo ngày, check-in/out, xem báo cáo doanh thu.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>A03 · Khách hàng (CUSTOMER)</span><span class="badge">UC08–12, UC15</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Tìm phòng trống, giữ chỗ 15 phút, thanh toán idempotent, hủy toàn bộ đơn và đánh giá sau khi <code>COMPLETED</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Đối chiếu: De_cuong_do_an_CSDL_Dat_phong_khach_san_3_tac_nhan.md</span>
+          <span>Slide 3 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 4: ARCHITECTURE & STACK -->
+      <section class="slide" data-title="Kiến trúc hệ thống">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 03 · Kiến trúc hệ thống</span>
+          <span class="slide-tag">Layered Architecture · Docker Compose</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Kiến trúc 4 tầng &amp; Hạ tầng triển khai</h2>
+            <p class="subtitle">Tách biệt rõ lớp kiểm tra đầu vào, lớp cache tốc độ cao và lớp toàn vẹn giao dịch trên PostgreSQL.</p>
+          </div>
+
+          <div class="arch-flow">
+            <div class="arch-node">
+              <span class="arch-step">01 · WEB CLIENT / DOCS</span>
+              <strong style="font-size: 15px;">React 19 + Vite &amp; Swagger</strong>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li>Web UI tại <code>localhost:5173</code> (proxy <code>/api</code>)</li>
+                <li>OpenAPI 3.0 docs tại <code>/api-docs</code></li>
+                <li>Bearer JWT + <code>Idempotency-Key</code></li>
+              </ul>
+            </div>
+
+            <div class="arch-node" style="border-color: rgba(129, 140, 248, 0.36);">
+              <span class="arch-step" style="color: var(--indigo);">02 · API SERVER</span>
+              <strong style="font-size: 15px;">Node.js + Express 5</strong>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li>TypeScript + Zod validation</li>
+                <li>Auth middleware &amp; ownership (BR01)</li>
+                <li>Prisma ORM 6 + Raw <code>CALL sp_*</code></li>
+              </ul>
+            </div>
+
+            <div class="arch-node" style="border-color: rgba(251, 113, 133, 0.34);">
+              <span class="arch-step" style="color: var(--rose);">03 · CACHE LAYER</span>
+              <strong style="font-size: 15px;">Redis 7 Alpine</strong>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li>Cache-Aside danh sách lọc tìm kiếm</li>
+                <li>Version key <code>ota:v1:search:ver</code></li>
+                <li>Tự vô hiệu hóa khi Hold/Pay/Cancel</li>
+              </ul>
+            </div>
+
+            <div class="arch-node" style="border-color: rgba(52, 211, 153, 0.38);">
+              <span class="arch-step" style="color: var(--emerald);">04 · DATABASE ENGINE</span>
+              <strong style="font-size: 15px;">PostgreSQL 18 Alpine</strong>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li>16 bảng + <code>btree_gist</code></li>
+                <li>SPs, Triggers, Views, 3 Roles</li>
+                <li>Prisma Migrate (<code>deploy.mjs</code>)</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-title"><span>Container 1: <code>hotel_ota_postgres</code></span><span class="badge emerald">Port 5433</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">PostgreSQL 18, múi giờ <code>Asia/Ho_Chi_Minh</code>, volume bền vững <code>pgdata_hotel_ota</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Container 2: <code>migrate</code></span><span class="badge cyan">Init Job</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Chạy <code>prisma migrate deploy</code>, đặt mật khẩu roles và nạp <code>seed_demo.sql</code> khi DB trống.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Container 3: <code>hotel_ota_redis</code></span><span class="badge rose">Port 6379</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Redis 7-alpine kèm healthcheck <code>redis-cli ping</code> phục vụ cache tìm kiếm.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Cấu hình: docker-compose.yml &amp; app/server/Dockerfile.migrate</span>
+          <span>Slide 4 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 5: 16 TABLES DESIGN -->
+      <section class="slide" data-title="Thiết kế 16 bảng">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 04 · Mô hình dữ liệu</span>
+          <span class="slide-tag">16 Bảng vật lý · 4 Nhóm thực thể</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Sơ đồ thực thể liên kết (16 bảng PostgreSQL)</h2>
+            <p class="subtitle">Bao phủ trọn vẹn quy trình từ khai báo danh mục đối tác đến giữ phòng, thanh toán, nhận/trả phòng và kiểm toán.</p>
+          </div>
+
+          <div class="grid-4">
+            <div class="card accent-cyan">
+              <div class="card-title"><span>1. Tài khoản &amp; Đối tác</span><span class="badge cyan">2 bảng</span></div>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li><code>users</code> (ADMIN, PARTNER, CUSTOMER)</li>
+                <li><code>partner_profiles</code> (1-1 với user, MST duy nhất, trạng thái KYC)</li>
+              </ul>
+            </div>
+
+            <div class="card accent-indigo">
+              <div class="card-title"><span>2. Danh mục &amp; Quỹ phòng</span><span class="badge indigo">7 bảng</span></div>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li><code>locations</code> (cây phân cấp)</li>
+                <li><code>amenities</code>, <code>hotel_amenities</code></li>
+                <li><code>hotels</code>, <code>cancellation_policies</code></li>
+                <li><code>room_types</code>, <code>rooms</code></li>
+                <li><code>room_inventory</code> (theo ngày)</li>
+              </ul>
+            </div>
+
+            <div class="card accent-emerald">
+              <div class="card-title"><span>3. Đặt phòng &amp; Tài chính</span><span class="badge emerald">4 bảng</span></div>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li><code>bookings</code> (đơn + snapshot hủy)</li>
+                <li><code>booking_items</code> (1 phòng/dòng, GiST)</li>
+                <li><code>booking_night_rates</code> (chốt giá đêm)</li>
+                <li><code>payments</code> (CHARGE/REFUND + idempotency)</li>
+              </ul>
+            </div>
+
+            <div class="card accent-amber">
+              <div class="card-title"><span>4. Đánh giá &amp; Kiểm toán</span><span class="badge amber">2 + 1 bảng</span></div>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li><code>reviews</code> (1-1 với booking đã <code>COMPLETED</code>)</li>
+                <li><code>audit_logs</code> (JSONB <code>old_data</code>, <code>new_data</code>, bất biến)</li>
+                <li><em>+ bảng hệ thống</em> <code>_prisma_migrations</code></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card" style="padding: 13px 18px;">
+            <div class="card-title"><span>Chuỗi khóa ngoại &amp; Ràng buộc tiêu biểu</span><span class="badge">Referential Integrity</span></div>
+            <p class="subtitle" style="font-size: 13px;">
+              Toàn bộ quan hệ cha–con trọng yếu dùng <code>ON DELETE RESTRICT</code>; sử dụng Composite FK
+              <code>(booking_id, hotel_id)</code> và <code>(room_type_id, hotel_id)</code> để đảm bảo một đơn chỉ chứa các hạng phòng thuộc đúng khách sạn của đơn đó.
+            </p>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Chi tiết ERD Mermaid: docs/erd_tong_the.md</span>
+          <span>Slide 5 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 6: 3NF & CONTROLLED DENORMALIZATION -->
+      <section class="slide" data-title="Chuẩn hóa 3NF">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 05 · Chuẩn hóa dữ liệu</span>
+          <span class="slide-tag">3NF / BCNF · Controlled Denormalization</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Chuẩn hóa 3NF/BCNF &amp; Phi chuẩn hóa có kiểm soát</h2>
+            <p class="subtitle">Cân bằng giữa tính chuẩn hóa lý thuyết và yêu cầu hiệu năng / bất biến nghiệp vụ thực tế.</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card accent-emerald">
+              <div class="card-title"><span>Đạt chuẩn 3NF / BCNF</span><span class="badge emerald">Normal Forms</span></div>
+              <ul class="clean">
+                <li><code>room_inventory(room_type_id, stay_date, ...)</code>: Mọi thuộc tính không khóa phụ thuộc đầy đủ vào khóa ghép và độc lập lẫn nhau; thuộc tính tĩnh tách về <code>room_types</code>.</li>
+                <li><code>amenities(id, code, name, category)</code>: Cả 2 khóa ứng viên (<code>id</code>, <code>code</code>) đều là siêu khóa; các cột còn lại không phụ thuộc bắc cầu.</li>
+                <li><code>hotel_amenities(hotel_id, amenity_id)</code>: Bảng trung gian N-N thuần khóa, đạt BCNF.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-cyan">
+              <div class="card-title"><span>4 điểm phi chuẩn hóa có chủ đích</span><span class="badge cyan">BR05 · BR07 · BR11</span></div>
+              <ul class="clean">
+                <li><strong>Snapshot giá &amp; chính sách hủy (BR07):</strong> Lưu <code>free_cancel_hours_snapshot</code>, <code>penalty_percent_snapshot</code>, <code>nightly_price_snapshot</code> để đơn cũ không bị đổi khi đối tác sửa giá.</li>
+                <li><code>booking_items.hotel_id</code>: Lặp có chủ đích để ép Composite FK cùng khách sạn (BR05).</li>
+                <li><code>booking_night_rates.quantity</code>: Hỗ trợ SP trừ/hoàn quỹ nhanh theo khóa <code>(room_type_id, stay_date)</code>.</li>
+                <li><code>stay_period</code> &amp; <code>is_active_stay</code>: Cột đồng bộ trên <code>booking_items</code> để PostgreSQL thực thi <code>EXCLUDE USING GiST</code> trực tiếp trên 1 bảng.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Chi tiết chứng minh: docs/3nf_and_normalization.md</span>
+          <span>Slide 6 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 7: 2-LAYER CONCURRENCY & ACID -->
+      <section class="slide" data-title="Chống đặt trùng 2 lớp">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 06 · Toàn vẹn &amp; Đồng thời</span>
+          <span class="slide-tag">Deadlock-Free Locking · GiST Exclusion</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Cơ chế chống đặt trùng 2 lớp &amp; Giao dịch ACID</h2>
+            <p class="subtitle">Bảo vệ cả ở mức số lượng quỹ phòng theo loại lẫn mức gán phòng vật lý theo khoảng ngày.</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card accent-cyan">
+              <div class="card-title"><span>Lớp 1: Khóa quỹ phòng chống Deadlock</span><span class="badge cyan">sp_create_booking_hold</span></div>
+              <pre class="code-block">FOR v_item IN ... ORDER BY room_type_id ASC LOOP
+  SELECT ... FROM room_inventory
+   WHERE room_type_id = v_item.room_type_id
+     AND stay_date &gt;= p_check_in AND stay_date &lt; p_check_out
+   ORDER BY stay_date ASC
+   FOR UPDATE;
+  -- Nếu đóng bán hoặc booked + held + qty &gt; total:
+  -- RAISE EXCEPTION 'INSUFFICIENT_ROOM_INVENTORY' (P0002)
+END LOOP;</pre>
+              <p class="subtitle" style="font-size: 12.5px;">Khóa theo thứ tự tăng dần <code>(room_type_id, stay_date)</code> tránh khóa chéo; thiếu bất kỳ đêm nào sẽ rollback toàn bộ (All-or-nothing).</p>
+            </div>
+
+            <div class="card accent-indigo">
+              <div class="card-title"><span>Lớp 2: Chặn gán trùng phòng vật lý</span><span class="badge indigo">EXCLUDE USING GiST</span></div>
+              <pre class="code-block">ALTER TABLE booking_items
+ADD CONSTRAINT excl_booking_items_room_overlap
+EXCLUDE USING GIST (
+  assigned_room_id WITH =,
+  stay_period WITH &amp;&amp;
+)
+WHERE (assigned_room_id IS NOT NULL
+   AND is_active_stay = TRUE);</pre>
+              <p class="subtitle" style="font-size: 12.5px;">
+                Cho phép phòng kế tiếp [17, 19) sau [14, 17), nhưng từ chối tức thì mọi khoảng ngày giao nhau bằng mã lỗi <code>23P01</code>; tự giải phóng <code>is_active_stay = FALSE</code> khi đơn <code>CANCELLED</code>.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-title"><span>Thanh toán Idempotent (BR09)</span><span class="badge emerald">sp_confirm_payment</span></div>
+              <p class="subtitle" style="font-size: 12px;">Gửi lại cùng <code>idempotency_key</code> trả về đúng <code>payment_id</code> cũ, không thu tiền 2 lần.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Hết hạn giữ chỗ 15 phút (BR08)</span><span class="badge">sp_release_expired_holds</span></div>
+              <p class="subtitle" style="font-size: 12px;">Chạy lặp lại nhiều lần chỉ giải phóng đúng 1 lần; đơn quá hạn không thể thanh toán.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Hủy &amp; Hoàn tiền theo Snapshot (BR10)</span><span class="badge">sp_cancel_booking</span></div>
+              <p class="subtitle" style="font-size: 12px;">Cộng trả quỹ phòng, tính hoàn tiền qua <code>fn_calculate_refund_amount</code> trong cùng transaction.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Migration: 20261205000002_bookings_procedures_and_gist</span>
+          <span>Slide 7 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 8: DB PROGRAMMING & ROLES -->
+      <section class="slide" data-title="Lập trình CSDL & Phân quyền">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 07 · Lập trình trong CSDL</span>
+          <span class="slide-tag">Migrations · Triggers · Views · Roles</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Các đối tượng lập trình CSDL &amp; Ma trận phân quyền</h2>
+            <p class="subtitle">Toàn bộ logic toàn vẹn dữ liệu được đóng gói thành migration có phiên bản, không phụ thuộc thao tác tay.</p>
+          </div>
+
+          <div class="grid-4">
+            <div class="card"><div class="stat-num cyan">7</div><div class="stat-label">Stored Procedures<br/><span style="font-size:11px;">Hold, Pay, Cancel, Check-in, Check-out, Release...</span></div></div>
+            <div class="card"><div class="stat-num indigo">11</div><div class="stat-label">Functions<br/><span style="font-size:11px;">Tìm phòng, tính hoàn tiền, bảo vệ snapshot, audit...</span></div></div>
+            <div class="card"><div class="stat-num emerald">17</div><div class="stat-label">Triggers<br/><span style="font-size:11px;">Kiểm toán JSONB, chặn sửa payments/audit_logs</span></div></div>
+            <div class="card"><div class="stat-num amber">20 / 3</div><div class="stat-label">Queries &amp; Views<br/><span style="font-size:11px;">Q01–Q20 nghiệp vụ &amp; 3 views báo cáo</span></div></div>
+          </div>
+
+          <div class="card">
+            <table class="tech">
+              <thead>
+                <tr>
+                  <th>Role PostgreSQL</th>
+                  <th>Phạm vi quyền hạn</th>
+                  <th>Mục đích bảo mật (T18)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>db_migrator</code></td>
+                  <td>Chủ sở hữu schema, chạy DDL &amp; Prisma Migrate</td>
+                  <td>Tách biệt hoàn toàn khỏi tài khoản chạy ứng dụng hằng ngày</td>
+                </tr>
+                <tr>
+                  <td><code>app_rw</code></td>
+                  <td><code>SELECT/INSERT/UPDATE</code> nghiệp vụ, gọi SPs/Functions</td>
+                  <td>Bị <code>REVOKE DELETE</code> trên bảng nhạy cảm &amp; <code>REVOKE ALL</code> trên <code>_prisma_migrations</code></td>
+                </tr>
+                <tr>
+                  <td><code>reporting_ro</code></td>
+                  <td>Chỉ <code>SELECT</code> trên 3 views (<code>v_booking_summary</code>, <code>v_hotel_occupancy</code>, <code>v_today_checkins</code>)</td>
+                  <td>Không đọc được bảng gốc chứa thông tin nhạy cảm (PII, payments)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Migration: 20261205000003_reviews_audit_views_triggers_roles_indexes</span>
+          <span>Slide 8 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 9: BACKEND API & REDIS -->
+      <section class="slide" data-title="Backend API & Redis">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 08 · Backend API &amp; Cache</span>
+          <span class="slide-tag">38 Files src/ · OpenAPI · Versioned Cache</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Backend REST API &amp; Cơ chế Cache-Aside phòng cuối</h2>
+            <p class="subtitle">Đã chuyển đầy đủ sang repo báo cáo, biên dịch sạch với TypeScript và tích hợp Redis invalidation theo version key.</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card accent-indigo">
+              <div class="card-title"><span>8 Module API chính (<code>/api/v1</code>)</span><span class="badge indigo">Express 5 + Zod</span></div>
+              <ul class="clean" style="font-size: 12.5px;">
+                <li><code>/auth</code>: Đăng ký, đăng nhập JWT, phân quyền 3 role.</li>
+                <li><code>/catalog</code> &amp; <code>/hotels</code>: Địa điểm, tiện ích, duyệt khách sạn.</li>
+                <li><code>/rooms</code>: Loại phòng, phòng vật lý, bulk upsert quỹ phòng (BR06).</li>
+                <li><code>/search</code>: Lọc theo địa điểm, ngày, sức chứa, tiện ích (Q01+Q04+Q11).</li>
+                <li><code>/bookings</code>: Quote, Hold, Pay (Idempotent), Cancel, Check-in, Check-out.</li>
+                <li><code>/reviews</code> &amp; <code>/reports</code>: Đánh giá sau lưu trú, công suất, doanh thu, audit logs.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-cyan">
+              <div class="card-title"><span>Kiểm chứng Invalidation Phòng cuối (DT07)</span><span class="badge cyan">ota:v1:search:ver</span></div>
+              <table class="tech" style="font-size: 12px;">
+                <thead>
+                  <tr><th>Bước HTTP</th><th>Version</th><th><code>cache.hit</code></th><th>Phòng hiển thị</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>1. Prime cache (lần 1 → 2)</td><td class="mono">5</td><td><code>false → true</code></td><td><code>1</code> KS (còn 1 phòng)</td></tr>
+                  <tr><td>2. <code>POST /bookings/hold</code></td><td class="mono">6</td><td><code>false</code> (miss)</td><td><strong><code>0</code> KS</strong> (biến mất ngay)</td></tr>
+                  <tr><td>3. <code>POST /bookings/:id/pay</code></td><td class="mono">7</td><td><code>false</code></td><td><strong><code>0</code> KS</strong> (đã đặt)</td></tr>
+                  <tr><td>4. <code>POST /bookings/:id/cancel</code></td><td class="mono">8</td><td><code>false → true</code></td><td><strong><code>1</code> KS</strong> (mở bán lại)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Nguồn: app/server/src/modules/* &amp; database/performance/results.md</span>
+          <span>Slide 9 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 10: TEST RESULTS -->
+      <section class="slide" data-title="Kết quả kiểm thử">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 09 · Kiểm chứng chất lượng</span>
+          <span class="slide-tag">Vitest · Testcontainers PostgreSQL 18</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Kết quả kiểm thử tự động trên repo báo cáo</h2>
+            <p class="subtitle">Chạy trực tiếp trên container PostgreSQL 18 thật khởi tạo từ 3 migration Prisma và <code>seed_demo.sql</code>.</p>
+          </div>
+
+          <div class="grid-3">
+            <div class="card accent-emerald">
+              <div class="card-title"><span>Unit Tests</span><span class="badge emerald">PASS</span></div>
+              <div class="stat-num emerald">29 / 29</div>
+              <p class="subtitle" style="font-size: 12.5px;">Kiểm tra <code>auth_middleware</code> (14), <code>errors_and_serialize</code> (12), và <code>retry</code> (3).</p>
+            </div>
+
+            <div class="card accent-emerald">
+              <div class="card-title"><span>DB Acceptance (T01–T18)</span><span class="badge emerald">PASS</span></div>
+              <div class="stat-num emerald">20 / 20</div>
+              <p class="subtitle" style="font-size: 12.5px;">Kiểm chứng toàn bộ ràng buộc CHECK, FK RESTRICT, All-or-nothing, GiST <code>23P01</code>, Audit &amp; Roles.</p>
+            </div>
+
+            <div class="card accent-cyan">
+              <div class="card-title"><span>Frontend Build &amp; Test</span><span class="badge cyan">PASS</span></div>
+              <div class="stat-num cyan">5 / 5</div>
+              <p class="subtitle" style="font-size: 12.5px;"><code>app/client</code>: <code>tsc --noEmit</code> 0 lỗi, Vite build 1661 modules (1.30s), Vitest 5/5 pass.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>Integration Tests &amp; Server Build</span><span class="badge amber">Đã chạy đối chứng</span></div>
+            <ul class="clean" style="font-size: 13px;">
+              <li><strong>Server Build &amp; Typecheck:</strong> 0 lỗi (<code>prisma generate</code>, <code>tsc --noEmit</code>, <code>tsc -p tsconfig.build.json</code>).</li>
+              <li><code>partner_catalog.test.ts</code>: <strong>9/9 PASS</strong>; <code>booking_search_flow.test.ts</code> (<code>REDIS_ENABLED=false</code> trên DB cũ): <strong>6/7 PASS</strong> — sẽ chạy lại full E2E trên DB Docker sạch.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Bộ kiểm thử: app/server/tests/{unit, db, integration}</span>
+          <span>Slide 10 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 11: PERFORMANCE BENCHMARK -->
+      <section class="slide" data-title="Benchmark hiệu năng">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 10 · Đo hiệu năng thực nghiệm</span>
+          <span class="slide-tag">seed_scale.sql · &ge; 100.000 dòng</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Benchmark chỉ mục SQL &amp; Redis ở quy mô &ge; 100.000 dòng</h2>
+            <p class="subtitle">Dữ liệu thực đo: <code>107.310</code> dòng <code>room_inventory</code>, <code>100.007</code> dòng <code>bookings</code>, <code>250.011</code> dòng <code>booking_night_rates</code>.</p>
+          </div>
+
+          <div class="card accent-cyan">
+            <table class="tech">
+              <thead>
+                <tr>
+                  <th>Truy vấn</th>
+                  <th>Trước Index (BEFORE)</th>
+                  <th>Sau Index (AFTER)</th>
+                  <th class="num-right">Thời gian</th>
+                  <th class="num-right">Tốc độ cải thiện</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Q01</strong> · Tìm phòng trống <code>VN-HN</code></td>
+                  <td><code>Bitmap Heap Scan</code></td>
+                  <td><code>Index Only Scan</code> (<code>idx_inventory_avail_cover</code>)</td>
+                  <td class="num-right">6.267 &rarr; <strong>4.160 ms</strong></td>
+                  <td class="num-right"><span class="badge cyan">1.51&times; (-33.6%)</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Q15</strong> · Đơn giữ chỗ quá hạn</td>
+                  <td><code>Seq Scan on bookings</code> (1727 buffers)</td>
+                  <td><code>Index Scan</code> (<code>idx_bookings_active_holds</code>, 6 buffers)</td>
+                  <td class="num-right">12.179 &rarr; <strong>0.074 ms</strong></td>
+                  <td class="num-right"><span class="badge emerald">164.58&times; (-99.4%)</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Q16</strong> · Check-in hôm nay đối tác</td>
+                  <td><code>Index Scan</code> lọc thừa (24.359 buffers)</td>
+                  <td><code>Index Scan</code> (<code>idx_bookings_hotel_status_checkin</code>, 112 buffers)</td>
+                  <td class="num-right">47.828 &rarr; <strong>0.337 ms</strong></td>
+                  <td class="num-right"><span class="badge emerald">141.92&times; (-99.3%)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-title"><span>Benchmark Redis Cache-Aside (200 req)</span><span class="badge indigo">p50: 1.13&times;</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">p50 giảm từ <code>9.208 ms</code> xuống <code>8.178 ms</code>; p95 giảm từ <code>14.802 ms</code> xuống <code>13.371 ms</code>; Max giảm mạnh từ <code>72.554 ms</code> xuống <code>17.401 ms</code>.</p>
+            </div>
+            <div class="card">
+              <div class="card-title"><span>Ý nghĩa thực tiễn</span><span class="badge emerald">Partial &amp; Covering Index</span></div>
+              <p class="subtitle" style="font-size: 12.5px;">Partial index trên tập đơn đang giữ chỗ và trạng thái mở bán giúp giảm tới 99% số trang bộ nhớ phải đọc.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>Chi tiết EXPLAIN (ANALYZE, BUFFERS): database/performance/results.md</span>
+          <span>Slide 11 / 12</span>
+        </div>
+      </section>
+
+      <!-- SLIDE 12: NEXT 20% & DEMO PLAN -->
+      <section class="slide" data-title="Kế hoạch 20% & Demo">
+        <div class="slide-top">
+          <span class="eyebrow"><span class="dot"></span> 11 · Kế hoạch hoàn thiện &amp; Demo</span>
+          <span class="slide-tag">80% &rarr; 100% · Live Demo Flow</span>
+        </div>
+
+        <div class="slide-body">
+          <div>
+            <h2>Lộ trình 20% còn lại &amp; Kịch bản Web Live Demo</h2>
+            <p class="subtitle">Chứng minh luồng ghi thực tế vào PostgreSQL 18 và đồng bộ Redis ngay trên giao diện Web (<code>localhost:5173</code>).</p>
+          </div>
+
+          <div class="grid-2">
+            <div class="card accent-amber">
+              <div class="card-title"><span>3 Đầu việc cho 20% cuối</span><span class="badge amber">Next Sprint</span></div>
+              <ul class="clean">
+                <li><strong>Kiểm thử E2E trên DB sạch:</strong> Chạy lại toàn bộ integration suite kèm Redis 7 trên container PostgreSQL mới từ 3 migration.</li>
+                <li><strong>Tinh chỉnh UI/UX &amp; kiểm thử tải:</strong> Hoàn thiện các màn hình biên của 3 vai trò và chạy kiểm thử tải API (k6).</li>
+                <li><strong>Hoàn thiện quyển báo cáo:</strong> Tổng hợp báo cáo Word/PDF kèm ảnh chụp màn hình giao diện, ERD và số liệu thực đo.</li>
+              </ul>
+            </div>
+
+            <div class="card accent-emerald">
+              <div class="card-title"><span>Kịch bản Web Live Demo (<code>localhost:5173</code>)</span><span class="badge emerald">Live Flow</span></div>
+              <ul class="clean">
+                <li><strong>1. Customer Hold phòng cuối (2 tab):</strong> Tab 1 giữ phòng cuối &rarr; Tab 2 tìm lại thấy phòng biến mất ngay; cố đặt trùng báo <code>409</code>.</li>
+                <li><strong>2. Customer Thanh toán &amp; F5:</strong> Thanh toán <code>CONFIRMED</code>, nhấn F5 vẫn giữ nguyên đơn trong DB.</li>
+                <li><strong>3. Partner Check-in/out &amp; Báo cáo:</strong> Gán trùng phòng báo <code>409 GiST</code>; Check-out xong thấy báo cáo cập nhật từ Views.</li>
+                <li><strong>4. Admin Audit Logs:</strong> Mở trang Nhật ký xem toàn bộ <code>old_data</code>/<code>new_data</code> do trigger tự ghi.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card" style="text-align: center; padding: 14px;">
+            <strong style="font-size: 16px; color: #f8fafc;">Cảm ơn thầy/cô và các bạn đã lắng nghe!</strong>
+            <span class="subtitle" style="font-size: 13px;">Sẵn sàng giải đáp câu hỏi và demo trực tiếp hệ thống.</span>
+          </div>
+        </div>
+
+        <div class="slide-footer">
+          <span>DT07 · Hệ thống Đặt phòng Khách sạn Trực tuyến</span>
+          <span>Slide 12 / 12</span>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <nav class="controls" aria-label="Điều khiển slide">
+    <button class="ctrl-btn" id="prevBtn" type="button">&larr; Trước</button>
+    <div class="dots" id="dots"></div>
+    <span class="counter" id="counter">1 / 12</span>
+    <button class="ctrl-btn" id="nextBtn" type="button">Sau &rarr;</button>
+    <button class="ctrl-btn" id="fsBtn" type="button" title="Toàn màn hình (F)">Fullscreen</button>
+  </nav>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const dotsWrap = document.getElementById('dots');
+    const counter = document.getElementById('counter');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const fsBtn = document.getElementById('fsBtn');
+    let current = 0;
+
+    slides.forEach((slide, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'dot-btn' + (idx === 0 ? ' active' : '');
+      btn.title = `${idx + 1}. ${slide.dataset.title || ''}`;
+      btn.addEventListener('click', () => goTo(idx));
+      dotsWrap.appendChild(btn);
+    });
+
+    const dotBtns = Array.from(dotsWrap.querySelectorAll('.dot-btn'));
+
+    function goTo(index) {
+      if (index < 0 || index >= slides.length) return;
+      slides[current].classList.remove('active');
+      dotBtns[current].classList.remove('active');
+      current = index;
+      slides[current].classList.add('active');
+      dotBtns[current].classList.add('active');
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      prevBtn.disabled = current === 0;
+      nextBtn.disabled = current === slides.length - 1;
+      history.replaceState(null, '', `#${current + 1}`);
+    }
+
+    prevBtn.addEventListener('click', () => goTo(current - 1));
+    nextBtn.addEventListener('click', () => goTo(current + 1));
+    fsBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        goTo(current + 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goTo(current - 1);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goTo(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goTo(slides.length - 1);
+      } else if (e.key === 'f' || e.key === 'F') {
+        fsBtn.click();
+      }
+    });
+
+    const hashIdx = parseInt(location.hash.replace('#', ''), 10);
+    if (!Number.isNaN(hashIdx) && hashIdx >= 1 && hashIdx <= slides.length) {
+      goTo(hashIdx - 1);
+    } else {
+      goTo(0);
+    }
+  </script>
+</body>
+</html>

@@ -71,15 +71,15 @@
   max-width: 90rem;
 }
 
-/* Brand */
+/* Brand — Traveloka Blue Mark */
 .app-brand {
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  color: var(--color-foreground);
-  font-size: 1.125rem;
+  color: var(--color-primary);
+  font-size: 1.25rem;
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   text-decoration: none;
   flex-shrink: 0;
 }
@@ -87,11 +87,12 @@
 .app-brand-mark {
   display: grid;
   place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--radius-sm);
-  background-color: var(--color-foreground);
-  color: var(--color-card);
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(135deg, #0194f3 0%, #0770cd 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 10px rgba(1, 148, 243, 0.28);
 }
 
 .app-brand-text {

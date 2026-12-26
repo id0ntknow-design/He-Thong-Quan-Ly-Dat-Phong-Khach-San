@@ -1,6 +1,10 @@
 import { apiRequest } from './client.ts';
 import type {
+  AdminAnalyticsOverview,
   AdminAuditLogsResponse,
+  AdminBookingFinance,
+  AdminUserItem,
+  UserRole,
   AmenityCategory,
   AmenityDto,
   AuthResponsePayload,
@@ -362,4 +366,21 @@ export const api = {
     page?: number;
     pageSize?: number;
   }) => apiRequest<AdminAuditLogsResponse>('/api/v1/admin/audit-logs', { query }),
+
+  getAdminAnalyticsOverview: () =>
+    apiRequest<AdminAnalyticsOverview>('/api/v1/admin/analytics/overview'),
+
+  getAdminBookingFinance: (bookingCode: string) =>
+    apiRequest<AdminBookingFinance>(
+      `/api/v1/admin/bookings/${encodeURIComponent(bookingCode)}/finance`,
+    ),
+
+  getAdminUsers: (query?: { role?: UserRole; isActive?: boolean; q?: string }) =>
+    apiRequest<{ items: AdminUserItem[] }>('/api/v1/admin/users', { query }),
+
+  updateAdminUserStatus: (userId: string, isActive: boolean) =>
+    apiRequest<{ id: string; email: string; fullName: string; role: UserRole; isActive: boolean }>(
+      `/api/v1/admin/users/${userId}/status`,
+      { method: 'PATCH', body: { isActive } },
+    ),
 };

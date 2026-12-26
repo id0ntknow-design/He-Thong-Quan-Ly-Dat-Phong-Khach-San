@@ -2,9 +2,11 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.tsx';
 import { ProtectedRoute } from './components/ProtectedRoute.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
+import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage.tsx';
 import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage.tsx';
 import { AdminCatalogPage } from './pages/admin/AdminCatalogPage.tsx';
 import { AdminHotelsPage } from './pages/admin/AdminHotelsPage.tsx';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage.tsx';
 import { HotelDetailPage } from './pages/customer/HotelDetailPage.tsx';
 import { MyBookingsPage } from './pages/customer/MyBookingsPage.tsx';
 import { SearchPage } from './pages/customer/SearchPage.tsx';
@@ -82,6 +84,22 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']}>
                   <AdminAuditLogsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/analytics"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminAnalyticsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminUsersPage />
                 </ProtectedRoute>
               }
             />

@@ -1034,10 +1034,10 @@ export const openApiSpec = {
     '/api/v1/partner/reports/overview': {
       get: {
         tags: ['Reports'],
-        summary: 'Partner operational overview via Q13, Q14, Q17 (BR01)',
+        summary: 'Partner operational overview via Q13, Q14 (ADR/RevPAR), Q17 (review star distribution) (BR01)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'hotelId', in: 'query', schema: { type: 'string' } }],
-        responses: { 200: { description: 'Cancellation rate, monthly occupancy, unreviewed completed bookings' } },
+        responses: { 200: { description: 'Cancellation rate, monthly ADR/RevPAR, and review star distribution' } },
       },
     },
     '/api/v1/admin/audit-logs': {

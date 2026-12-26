@@ -2,49 +2,48 @@
 @import "./shell.css";
 
 /*
- * VinaStay OTA — Global Design System Tokens (Tailwind CSS 4)
- * Source of truth: design-system/vinastay-ota-refined/MASTER.md
+ * VinaStay OTA — Traveloka-Inspired OTA Design System (Tailwind CSS 4)
  */
 @theme {
-  /* Brand & Action Colors */
-  --color-primary: #0ea5e9;
-  --color-primary-hover: #0284c7;
-  --color-on-primary: #0f172a;
-  --color-secondary: #38bdf8;
-  --color-on-secondary: #0f172a;
+  /* Brand & Action Colors — Signature Traveloka Blue & Deep Navy */
+  --color-primary: #0194f3;
+  --color-primary-hover: #007ce8;
+  --color-on-primary: #ffffff;
+  --color-secondary: #0770cd;
+  --color-on-secondary: #ffffff;
 
-  /* CTA / Accent (REQUIRED dark foreground #000000 for WCAG AA 5.90:1 contrast) */
-  --color-accent: #ea580c;
-  --color-accent-hover: #c2410c;
-  --color-on-accent: #000000;
-  --color-cta: #ea580c;
-  --color-cta-hover: #c2410c;
-  --color-on-cta: #000000;
+  /* CTA / Accent — Signature Traveloka Orange */
+  --color-accent: #ff5e1f;
+  --color-accent-hover: #e04d12;
+  --color-on-accent: #ffffff;
+  --color-cta: #ff5e1f;
+  --color-cta-hover: #e04d12;
+  --color-on-cta: #ffffff;
 
-  /* Surfaces & Ink */
-  --color-background: #f0f9ff;
-  --color-canvas: #f0f9ff;
-  --color-foreground: #0c4a6e;
-  --color-ink: #0f172a;
+  /* Surfaces & Ink — Clean Traveloka Light Gray Canvas */
+  --color-background: #f2f3f3;
+  --color-canvas: #f2f3f3;
+  --color-foreground: #073e68;
+  --color-ink: #03121a;
   --color-card: #ffffff;
-  --color-card-foreground: #0c4a6e;
-  --color-muted: #e8f2f8;
-  --color-muted-foreground: #475569;
+  --color-card-foreground: #03121a;
+  --color-muted: #eef2f5;
+  --color-muted-foreground: #687176;
 
   /* Borders & Focus Ring */
-  --color-border: #bae6fd;
-  --color-border-neutral: #cbd5e1;
-  --color-ring: #0f172a;
+  --color-border: #dadfe3;
+  --color-border-neutral: #cdd0d1;
+  --color-ring: #0194f3;
 
   /* Semantic Status Colors */
-  --color-success: #15803d;
-  --color-success-soft: #dcfce7;
-  --color-warning: #b45309;
+  --color-success: #00875a;
+  --color-success-soft: #e3fcef;
+  --color-warning: #d97706;
   --color-warning-soft: #fef3c7;
-  --color-destructive: #dc2626;
+  --color-destructive: #e5252a;
   --color-on-destructive: #ffffff;
-  --color-destructive-soft: #fee2e2;
-  --color-destructive-soft-foreground: #b91c1c;
+  --color-destructive-soft: #ffebe6;
+  --color-destructive-soft-foreground: #bf2600;
 
   /* Typography */
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -67,9 +66,9 @@
   --radius-xl: 1.25rem;
 
   /* Elevation Shadows */
-  --shadow-sm: 0 1px 2px rgba(12, 74, 110, 0.06);
-  --shadow-md: 0 4px 12px rgba(12, 74, 110, 0.08);
-  --shadow-lg: 0 12px 28px rgba(12, 74, 110, 0.12);
+  --shadow-sm: 0 1px 3px rgba(3, 18, 26, 0.06);
+  --shadow-md: 0 4px 12px rgba(3, 18, 26, 0.08);
+  --shadow-lg: 0 12px 28px rgba(3, 18, 26, 0.12);
 }
 
 @layer base {

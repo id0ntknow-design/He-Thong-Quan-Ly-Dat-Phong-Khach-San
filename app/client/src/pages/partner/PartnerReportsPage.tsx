@@ -181,11 +181,11 @@ export function PartnerReportsPage() {
                 {formatVnd(kpiTotals.totalRefunded)}
               </p>
             </div>
-            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
+            <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-5 shadow-sm">
               <span className="text-xs font-bold text-primary">
                 Doanh thu sau hoàn tiền
               </span>
-              <p className="mt-2 text-xl font-extrabold text-emerald-700 tabular-nums">
+              <p className="mt-2 text-xl font-extrabold text-primary tabular-nums">
                 {formatVnd(kpiTotals.netCollected)}
               </p>
             </div>
@@ -330,24 +330,82 @@ export function PartnerReportsPage() {
                 </div>
 
                 <div>
-                  <h3 className="mb-1.5 font-bold text-slate-700">
-                    Đơn đã hoàn tất, chưa có đánh giá
+                  <h3 className="mb-1 font-bold text-slate-700">
+                    Hiệu quả doanh thu phòng theo tháng
                   </h3>
-                  {!overview || overview.unreviewedCompletedBookings.length === 0 ? (
-                    <p className="text-slate-500">Tất cả đơn hoàn tất đều đã có đánh giá.</p>
+                  <p className="mb-2 text-[11px] text-slate-500">
+                    Giá TB/đêm bán = Doanh thu phòng ÷ Đêm đã bán · DT TB/đêm mở bán = Doanh thu phòng ÷ Đêm mở bán
+                  </p>
+                  {!overview || overview.monthlyAdrRevpar.length === 0 ? (
+                    <p className="text-slate-500">Chưa có dữ liệu quỹ phòng mở bán theo tháng.</p>
                   ) : (
-                    <div className="space-y-1.5">
-                      {overview.unreviewedCompletedBookings.map((u) => (
+                    <div className="overflow-x-auto rounded-lg border border-slate-200">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-slate-200 bg-slate-50 font-bold text-slate-600">
+                          <tr>
+                            <th className="px-2.5 py-1.5">Tháng</th>
+                            <th className="px-2.5 py-1.5">KS</th>
+                            <th className="px-2.5 py-1.5 text-right">Đã bán / Mở bán</th>
+                            <th className="px-2.5 py-1.5 text-right" title="Giá bán trung bình mỗi đêm phòng đã bán">
+                              Giá TB / đêm bán
+                            </th>
+                            <th className="px-2.5 py-1.5 text-right" title="Doanh thu trung bình trên mỗi đêm phòng mở bán">
+                              DT TB / đêm mở bán
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono">
+                          {overview.monthlyAdrRevpar.map((row, idx) => (
+                            <tr key={`${row.hotelId}-${row.stayMonth}-${idx}`}>
+                              <td className="px-2.5 py-1.5">{row.stayMonth.slice(0, 7)}</td>
+                              <td className="px-2.5 py-1.5 font-sans font-semibold text-slate-800">
+                                {row.hotelCode}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right tabular-nums">
+                                {row.bookedRoomNights}/{row.openRoomNights}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-semibold text-primary tabular-nums">
+                                {formatVnd(row.adr)}
+                              </td>
+                              <td className="px-2.5 py-1.5 text-right font-bold text-emerald-700 tabular-nums">
+                                {formatVnd(row.revpar)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="mb-1.5 font-bold text-slate-700">
+                    Phân bố đánh giá theo mức sao (1–5★)
+                  </h3>
+                  {!overview || overview.reviewDistribution.length === 0 ? (
+                    <p className="text-slate-500">Chưa có khách sạn nào trong phạm vi lọc.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {overview.reviewDistribution.map((h) => (
                         <div
-                          key={u.bookingId}
-                          className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5"
+                          key={h.hotelId}
+                          className="rounded-lg border border-slate-200 bg-slate-50 p-3"
                         >
-                          <span className="font-mono font-bold text-slate-800">
-                            {u.bookingCode} ({u.hotelCode})
-                          </span>
-                          <span className="text-slate-600">
-                            Trả phòng: {formatDateVi(u.checkOutDate)}
-                          </span>
+                          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900">
+                              {h.hotelCode} · {h.hotelName}
+                            </span>
+                            <span className="font-mono font-bold text-amber-700 tabular-nums">
+                              ★ {h.avgRating.toFixed(2)} ({h.reviewCount} lượt · {h.positiveRatePct}% tích cực)
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-5 gap-1.5 text-center font-mono text-[11px] tabular-nums">
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-800">5★: {h.star5}</span>
+                            <span className="rounded bg-emerald-50/70 px-1.5 py-0.5 text-emerald-700">4★: {h.star4}</span>
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">3★: {h.star3}</span>
+                            <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-800">2★: {h.star2}</span>
+                            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-rose-800">1★: {h.star1}</span>
+                          </div>
                         </div>
                       ))}
                     </div>

@@ -472,22 +472,29 @@ export interface PartnerOverviewReport {
     cancelledOrders: number;
     cancelRatePct: number;
   }>;
-  monthlyOccupancy: Array<{
+  monthlyAdrRevpar: Array<{
     hotelId: string;
     hotelCode: string;
     hotelName: string;
     stayMonth: string;
-    totalAllotment: number;
-    totalBooked: number;
-    occupancyPct: number;
+    openRoomNights: number;
+    bookedRoomNights: number;
+    roomRevenue: number;
+    adr: number;
+    revpar: number;
   }>;
-  unreviewedCompletedBookings: Array<{
+  reviewDistribution: Array<{
     hotelId: string;
     hotelCode: string;
     hotelName: string;
-    bookingId: string;
-    bookingCode: string;
-    checkOutDate: string;
+    reviewCount: number;
+    avgRating: number;
+    star5: number;
+    star4: number;
+    star3: number;
+    star2: number;
+    star1: number;
+    positiveRatePct: number;
   }>;
 }
 
@@ -510,4 +517,75 @@ export interface AuditLogItemDto {
 export interface AdminAuditLogsResponse {
   pagination: PaginationMeta;
   items: AuditLogItemDto[];
+}
+
+export interface AdminAnalyticsOverview {
+  rankings: Array<{
+    hotelId: string;
+    hotelCode: string;
+    hotelName: string;
+    provinceName: string;
+    completedRoomNights: number;
+    cityRank: number;
+  }>;
+  aboveAveragePricing: Array<{
+    hotelId: string;
+    hotelCode: string;
+    hotelName: string;
+    provinceName: string;
+    hotelAvgBasePrice: number;
+    provinceAvgBasePrice: number;
+    diffAmount: number;
+  }>;
+  dormantHotels: Array<{
+    hotelId: string;
+    hotelCode: string;
+    hotelName: string;
+    starRating: number;
+    partnerName: string;
+    isActive: boolean;
+  }>;
+  amountMismatches: Array<{
+    bookingId: string;
+    bookingCode: string;
+    status: string;
+    totalAmount: number;
+    sumNightRates: number;
+    diffAmount: number;
+  }>;
+}
+
+export interface AdminBookingFinance {
+  bookingCode: string;
+  status: string;
+  totalAmount: number;
+  checkInDate: string;
+  checkOutDate: string;
+  customerName: string;
+  hotelName: string;
+  totalCharged: number;
+  totalRefunded: number;
+  items: Array<{
+    roomTypeName: string;
+    roomCount: number;
+    nightRates: Array<{
+      stay_date: string;
+      qty: number;
+      price: number;
+    }>;
+  }>;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+  totalBookings: number;
+  totalSpent: number;
+  totalHotels: number;
+  activeHotels: number;
 }
