@@ -1,4 +1,4 @@
--- Truy vấn đối chiếu đơn đặt phòng & thanh toán (Long): Q03
+-- Truy vấn đối chiếu đơn đặt phòng & thanh toán (Long): Q03, Q08, Q10
 
 -- === Q03: Một đơn đã chốt giá bao nhiêu cho từng loại phòng/đêm và đã thu/hoàn bao nhiêu ===
 WITH pay_summary AS (
@@ -36,3 +36,41 @@ JOIN booking_night_rates bnr ON bnr.booking_id = b.id AND bnr.room_type_id = ic.
 LEFT JOIN pay_summary ps ON ps.booking_id = b.id
 WHERE b.booking_code = 'BK-DEMO-REF01'
 GROUP BY b.id, b.booking_code, b.status, u.full_name, h.name, rt.name, ic.room_count, ps.total_charged, ps.total_refunded;
+
+-- === Q08: Mỗi tháng, từng khách sạn ghi nhận tiền thu, tiền hoàn và chênh lệch ===
+WITH booking_pay_agg AS (
+    SELECT DATE_TRUNC('month', COALESCE(p.paid_at, p.created_at))::DATE AS pay_month,
+           b.hotel_id,
+           COALESCE(SUM(p.amount) FILTER (WHERE p.payment_type = 'CHARGE' AND p.status = 'SUCCESS'), 0) AS charged_amt,
+           COALESCE(SUM(p.amount) FILTER (WHERE p.payment_type = 'REFUND' AND p.status = 'SUCCESS'), 0) AS refunded_amt
+      FROM payments p
+      JOIN bookings b ON b.id = p.booking_id
+     GROUP BY DATE_TRUNC('month', COALESCE(p.paid_at, p.created_at))::DATE, b.hotel_id
+)
+SELECT bpa.pay_month,
+       h.code AS hotel_code,
+       h.name AS hotel_name,
+       bpa.charged_amt AS total_charged,
+       bpa.refunded_amt AS total_refunded,
+       (bpa.charged_amt - bpa.refunded_amt) AS net_collected
+FROM booking_pay_agg bpa
+JOIN hotels h ON h.id = bpa.hotel_id
+ORDER BY bpa.pay_month DESC, net_collected DESC, h.code;
+
+-- === Q10: Tiền thu ròng lũy kế theo ngày của từng khách sạn trong kỳ (SUM OVER) ===
+WITH daily_hotel_net AS (
+    SELECT h.code AS hotel_code,
+           DATE_TRUNC('day', COALESCE(p.paid_at, p.created_at))::DATE AS pay_date,
+           SUM(CASE WHEN p.payment_type = 'CHARGE' THEN p.amount ELSE -p.amount END) AS daily_net
+      FROM payments p
+      JOIN bookings b ON b.id = p.booking_id
+      JOIN hotels h ON h.id = b.hotel_id
+     WHERE p.status = 'SUCCESS'
+     GROUP BY h.code, DATE_TRUNC('day', COALESCE(p.paid_at, p.created_at))::DATE
+)
+SELECT hotel_code,
+       pay_date,
+       daily_net,
+       SUM(daily_net) OVER (PARTITION BY hotel_code ORDER BY pay_date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_net
+FROM daily_hotel_net
+ORDER BY hotel_code, pay_date;

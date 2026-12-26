@@ -1,4 +1,4 @@
--- Truy vấn nhóm tìm kiếm (KLinh): Q01, Q04, Q11
+-- Truy vấn nhóm tìm kiếm & định vị giá (KLinh): Q01, Q04, Q07, Q11
 
 -- === Q01: Loại phòng còn đủ số lượng chỗ cho toàn bộ khoảng lưu trú tại điểm đến ===
 WITH RECURSIVE target_dates AS (
@@ -60,6 +60,42 @@ FROM hotels h
 JOIN loc_tree lt ON lt.id = h.location_id
 WHERE h.approval_status = 'APPROVED'
 ORDER BY h.star_rating DESC, h.code;
+
+-- === Q07: Khách sạn có giá trung bình loại phòng mở bán cao hơn mặt bằng cùng tỉnh/thành phố (Window Function) ===
+WITH RECURSIVE loc_province AS (
+    SELECT id, parent_id, id AS province_id, name AS province_name
+      FROM locations
+     WHERE level = 'PROVINCE'
+    UNION ALL
+    SELECT c.id, c.parent_id, lp.province_id, lp.province_name
+      FROM locations c
+      JOIN loc_province lp ON c.parent_id = lp.id
+),
+hotel_prices AS (
+    SELECT h.id AS hotel_id,
+           h.code,
+           h.name,
+           lp.province_id,
+           lp.province_name,
+           ROUND(AVG(rt.base_price), 0) AS hotel_avg_base_price,
+           ROUND(AVG(AVG(rt.base_price)) OVER (PARTITION BY lp.province_id), 0) AS province_avg_base_price
+      FROM hotels h
+      JOIN loc_province lp ON lp.id = h.location_id
+      JOIN room_types rt ON rt.hotel_id = h.id
+     WHERE h.approval_status = 'APPROVED'
+       AND h.is_active = TRUE
+       AND rt.is_active = TRUE
+     GROUP BY h.id, h.code, h.name, lp.province_id, lp.province_name
+)
+SELECT code,
+       name,
+       province_name,
+       hotel_avg_base_price,
+       province_avg_base_price,
+       (hotel_avg_base_price - province_avg_base_price) AS diff_amount
+FROM hotel_prices
+WHERE hotel_avg_base_price > province_avg_base_price
+ORDER BY diff_amount DESC, code;
 
 -- === Q11: Khách sạn sở hữu đầy đủ mọi tiện ích khách chọn (Phép chia quan hệ) ===
 WITH required_amenities AS (

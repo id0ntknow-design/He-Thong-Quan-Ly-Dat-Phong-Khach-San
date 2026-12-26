@@ -1,4 +1,4 @@
--- Truy vấn thống kê, phân tích & kiểm toán (Ly): Q06, Q07, Q08, Q10, Q13, Q14, Q20
+-- Truy vấn thống kê, phân tích & kiểm toán (Ly): Q06, Q13, Q14, Q20
 
 -- === Q06: Xếp hạng khách sạn theo số đêm phòng hoàn thành lưu trú trong thành phố (DENSE_RANK) ===
 WITH RECURSIVE loc_province AS (
@@ -29,80 +29,6 @@ SELECT province_name,
        DENSE_RANK() OVER (PARTITION BY province_name ORDER BY completed_room_nights DESC) AS city_rank
 FROM hotel_room_nights
 ORDER BY province_name, city_rank, code;
-
--- === Q07: Khách sạn có giá trung bình loại phòng mở bán cao hơn mặt bằng cùng tỉnh/thành phố (Window Function) ===
-WITH RECURSIVE loc_province AS (
-    SELECT id, parent_id, id AS province_id, name AS province_name
-      FROM locations
-     WHERE level = 'PROVINCE'
-    UNION ALL
-    SELECT c.id, c.parent_id, lp.province_id, lp.province_name
-      FROM locations c
-      JOIN loc_province lp ON c.parent_id = lp.id
-),
-hotel_prices AS (
-    SELECT h.id AS hotel_id,
-           h.code,
-           h.name,
-           lp.province_id,
-           lp.province_name,
-           ROUND(AVG(rt.base_price), 0) AS hotel_avg_base_price,
-           ROUND(AVG(AVG(rt.base_price)) OVER (PARTITION BY lp.province_id), 0) AS province_avg_base_price
-      FROM hotels h
-      JOIN loc_province lp ON lp.id = h.location_id
-      JOIN room_types rt ON rt.hotel_id = h.id
-     WHERE h.approval_status = 'APPROVED'
-       AND h.is_active = TRUE
-       AND rt.is_active = TRUE
-     GROUP BY h.id, h.code, h.name, lp.province_id, lp.province_name
-)
-SELECT code,
-       name,
-       province_name,
-       hotel_avg_base_price,
-       province_avg_base_price,
-       (hotel_avg_base_price - province_avg_base_price) AS diff_amount
-FROM hotel_prices
-WHERE hotel_avg_base_price > province_avg_base_price
-ORDER BY diff_amount DESC, code;
-
--- === Q08: Mỗi tháng, từng khách sạn ghi nhận tiền thu, tiền hoàn và chênh lệch ===
-WITH booking_pay_agg AS (
-    SELECT DATE_TRUNC('month', COALESCE(p.paid_at, p.created_at))::DATE AS pay_month,
-           b.hotel_id,
-           COALESCE(SUM(p.amount) FILTER (WHERE p.payment_type = 'CHARGE' AND p.status = 'SUCCESS'), 0) AS charged_amt,
-           COALESCE(SUM(p.amount) FILTER (WHERE p.payment_type = 'REFUND' AND p.status = 'SUCCESS'), 0) AS refunded_amt
-      FROM payments p
-      JOIN bookings b ON b.id = p.booking_id
-     GROUP BY DATE_TRUNC('month', COALESCE(p.paid_at, p.created_at))::DATE, b.hotel_id
-)
-SELECT bpa.pay_month,
-       h.code AS hotel_code,
-       h.name AS hotel_name,
-       bpa.charged_amt AS total_charged,
-       bpa.refunded_amt AS total_refunded,
-       (bpa.charged_amt - bpa.refunded_amt) AS net_collected
-FROM booking_pay_agg bpa
-JOIN hotels h ON h.id = bpa.hotel_id
-ORDER BY bpa.pay_month DESC, net_collected DESC, h.code;
-
--- === Q10: Tiền thu ròng lũy kế theo ngày của từng khách sạn trong kỳ (SUM OVER) ===
-WITH daily_hotel_net AS (
-    SELECT h.code AS hotel_code,
-           DATE_TRUNC('day', COALESCE(p.paid_at, p.created_at))::DATE AS pay_date,
-           SUM(CASE WHEN p.payment_type = 'CHARGE' THEN p.amount ELSE -p.amount END) AS daily_net
-      FROM payments p
-      JOIN bookings b ON b.id = p.booking_id
-      JOIN hotels h ON h.id = b.hotel_id
-     WHERE p.status = 'SUCCESS'
-     GROUP BY h.code, DATE_TRUNC('day', COALESCE(p.paid_at, p.created_at))::DATE
-)
-SELECT hotel_code,
-       pay_date,
-       daily_net,
-       SUM(daily_net) OVER (PARTITION BY hotel_code ORDER BY pay_date ASC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS cumulative_net
-FROM daily_hotel_net
-ORDER BY hotel_code, pay_date;
 
 -- === Q13: Khách sạn có tỷ lệ hủy cao nhất trong kỳ (ít nhất 20 đơn trong 30 ngày qua) ===
 WITH hotel_cancel_stats AS (
